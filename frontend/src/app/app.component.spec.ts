@@ -375,4 +375,61 @@ describe('AppComponent', () => {
     httpMock.expectOne('/api/documents?limit=50').flush([]);
     httpMock.expectOne('/api/entity-aliases').flush([]);
   });
+
+  it('preloads baseline and cited page images with low fetch priority', async () => {
+    const fetchSpy = spyOn(globalThis, 'fetch').and.resolveTo(new Response(null, { status: 200 }));
+    fixture.detectChanges();
+    flushInitMe();
+    httpMock.expectOne('/api/documents?limit=50').flush([]);
+    httpMock.expectOne('/api/entity-aliases').flush([]);
+    httpMock.expectOne('/api/billing/summary').flush({
+      company_id: 'default',
+      free_calls_remaining: 5,
+      free_calls_limit: 5,
+      credit_balance_usd: 0,
+      billing_exempt: true,
+      billing_mode: 'free_tier',
+      packs: [],
+      usage_by_user: [],
+      recent_events: [],
+    });
+
+    component.regNo.set('農藥進99001');
+    component.loadBaselines();
+    httpMock.expectOne('/api/registry/%E8%BE%B2%E8%97%A5%E9%80%B299001').flush({
+      reg_no: '農藥進99001',
+      permit_type: '農藥進',
+      permit_number: '99001',
+      chinese_name: '綠安寧',
+      english_name: 'Verdantizole',
+      stale: false,
+      fetched_at: '2026-11-28T00:00:00Z',
+    });
+    httpMock
+      .expectOne(
+        '/api/documents?reg_no=%E8%BE%B2%E8%97%A5%E9%80%B299001&is_active_baseline=true&include_shared_certs=true&limit=50',
+      )
+      .flush([
+        {
+          doc_id: 'lbl_1',
+          filename: '01_label.pdf',
+          doc_type: 'label',
+          reg_no: '農藥進99001',
+          volume_tag: '',
+          common_name: '綠安寧',
+          is_active_baseline: true,
+          page_count: 2,
+          uploaded_at: '2026-11-28T00:00:00Z',
+        },
+      ]);
+    httpMock.expectOne('/api/registry/%E8%BE%B2%E8%97%A5%E9%80%B299001/aphia').flush(null);
+
+    await new Promise((r) => setTimeout(r, 10));
+    const calledUrls = fetchSpy.calls.allArgs().map((args) => args[0]);
+    expect(calledUrls).toContain('/api/documents/lbl_1/pages/1/image');
+    expect(calledUrls).toContain('/api/documents/lbl_1/pages/2/image');
+    const firstInit = fetchSpy.calls.first().args[1] as { priority?: string; credentials?: string };
+    expect(firstInit.priority).toBe('low');
+    expect(firstInit.credentials).toBe('same-origin');
+  });
 });

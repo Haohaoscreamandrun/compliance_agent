@@ -27,7 +27,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { catchError, forkJoin, of, Subscription, switchMap } from 'rxjs';
 
 import { BboxSvgViewerComponent } from './components/bbox-svg-viewer/bbox-svg-viewer.component';
-import {
+import type {
   BillingDialogComponent,
   BillingDialogData,
 } from './components/billing-dialog/billing-dialog.component';
@@ -40,7 +40,7 @@ import {
   JoinCompanyDialogComponent,
   JoinCompanyDialogData,
 } from './components/join-company-dialog/join-company-dialog.component';
-import {
+import type {
   UploadDialogComponent,
   UploadDialogData,
   UploadDialogResult,
@@ -93,6 +93,8 @@ export class AppComponent implements OnInit {
   private moaSub?: Subscription;
   private auditSub?: Subscription;
   private contourBg?: BackgroundHandle;
+  private preloadAbort?: AbortController;
+  private readonly preloadedPageUrls = new Set<string>();
 
   readonly contourHost = viewChild<ElementRef<HTMLElement>>('contourHost');
 
@@ -102,6 +104,8 @@ export class AppComponent implements OnInit {
     });
 
     this.destroyRef.onDestroy(() => {
+      this.preloadAbort?.abort();
+      this.preloadAbort = undefined;
       this.contourBg?.destroy();
       this.contourBg = undefined;
     });
@@ -373,6 +377,7 @@ export class AppComponent implements OnInit {
           this.aphiaSnapshot.set(aphia);
           this.evalDateInput.set(aphia?.evaluation_submitted_date ?? '');
           this.baselinesLoading.set(false);
+          this.preloadBaselinePages(docs);
           if (target !== '農藥進99001') {
             this.api
               .getCachedAuditReport(target)
@@ -383,6 +388,7 @@ export class AppComponent implements OnInit {
               .subscribe((cached) => {
                 if (cached) {
                   this.auditReport.set(cached);
+                  this.preloadReportCitationPages(cached);
                 }
               });
           }
@@ -411,6 +417,7 @@ export class AppComponent implements OnInit {
         next: (report) => {
           this.auditReport.set(report);
           this.auditLoading.set(false);
+          this.preloadReportCitationPages(report);
           if (!isReadOnlyPublicDemo) {
             this.loadDocuments();
             this.loadBillingSummary();
@@ -489,7 +496,10 @@ export class AppComponent implements OnInit {
       });
   }
 
-  openUploadModal(): void {
+  async openUploadModal(): Promise<void> {
+    const { UploadDialogComponent } = await import(
+      './components/upload-dialog/upload-dialog.component'
+    );
     const ref = this.dialog.open<
       UploadDialogComponent,
       UploadDialogData,
@@ -529,6 +539,79 @@ export class AppComponent implements OnInit {
       });
   }
 
+  private preloadBaselinePages(docs: DocumentSummary[]): void {
+    // Queue page 1 of every baseline doc first, then pages 2..4 so previews and Diffs hit cache immediately.
+    const urls: string[] = [];
+    for (const d of docs) {
+      if (d.page_count >= 1) {
+        urls.push(this.api.getPageImageUrl(d.doc_id, 1));
+      }
+    }
+    for (const d of docs) {
+      const cap = Math.min(d.page_count, 4);
+      for (let p = 2; p <= cap; p++) {
+        urls.push(this.api.getPageImageUrl(d.doc_id, p));
+      }
+    }
+    this.enqueuePagePreload(urls, true);
+  }
+
+  private preloadReportCitationPages(report: ComplianceAuditReport): void {
+    const urls: string[] = [];
+    for (const item of report.checklist_items) {
+      if (item.current_label_citation) {
+        urls.push(
+          this.api.getPageImageUrl(
+            item.current_label_citation.doc_id,
+            item.current_label_citation.page,
+          ),
+        );
+      }
+      for (const c of item.supporting_citations ?? []) {
+        urls.push(this.api.getPageImageUrl(c.doc_id, c.page));
+      }
+    }
+    this.enqueuePagePreload(urls, false);
+  }
+
+  private enqueuePagePreload(urls: string[], resetPrevious: boolean): void {
+    if (typeof globalThis.fetch !== 'function') return;
+    if (resetPrevious) {
+      this.preloadAbort?.abort();
+      this.preloadAbort = new AbortController();
+    } else if (!this.preloadAbort || this.preloadAbort.signal.aborted) {
+      this.preloadAbort = new AbortController();
+    }
+    const signal = this.preloadAbort.signal;
+    const pending = urls
+      .filter((u, idx, arr) => arr.indexOf(u) === idx && !this.preloadedPageUrls.has(u))
+      .slice(0, 16);
+    if (pending.length === 0) return;
+
+    // Concurrency = 2 with priority: 'low' warms HTTP cache without contending with user clicks.
+    let cursor = 0;
+    const worker = async (): Promise<void> => {
+      while (cursor < pending.length && !signal.aborted) {
+        const url = pending[cursor++];
+        this.preloadedPageUrls.add(url);
+        try {
+          const init = {
+            credentials: 'same-origin',
+            signal,
+            priority: 'low',
+          } as RequestInit;
+          const resp = await globalThis.fetch(url, init);
+          if (!resp.ok) {
+            this.preloadedPageUrls.delete(url);
+          }
+        } catch {
+          this.preloadedPageUrls.delete(url);
+        }
+      }
+    };
+    void Promise.all([worker(), worker()]);
+  }
+
   private loadEntityAliases(): void {
     this.api
       .listEntityAliases()
@@ -553,7 +636,10 @@ export class AppComponent implements OnInit {
       });
   }
 
-  openBillingDialog(): void {
+  async openBillingDialog(): Promise<void> {
+    const { BillingDialogComponent } = await import(
+      './components/billing-dialog/billing-dialog.component'
+    );
     const ref = this.dialog.open<BillingDialogComponent, BillingDialogData, void>(
       BillingDialogComponent,
       {
