@@ -65,7 +65,7 @@
 - [x] **CL 10.3 (`feat(ui-diff)`):** Replace per-citation buttons with a single `查看差異` side-by-side BBox viewer (`bbox-svg-viewer.component.*`, `app.component.*`) and widen the multi-entry upload dialog (`upload-dialog.component.scss`).
 - [x] **CL 10.4 (`feat(observability,config)`):** Log Gemini model, latency, and token usage on success (`parser.py`, `copilot.py`, `main.py`) and set confirmed-active fallback chain `["gemini-3.6-flash", "gemini-3.5-flash-lite"]` (`config.py`).
 - [x] **CL 10.5 (`fix(prompts,parser)`):** Skip TECO legalization cover pages, fix `issuing_authority` schema alignment, anchor LoA body/notary extraction, and bump `change_cert` to `MEDIA_RESOLUTION_HIGH` (`extraction_prompts.py`, `parser.py`).
-- [ ] **Checkpoint / PR #10:** Push `develop` (`b113584`–`1c233c4`, `CL 10.5` + Component 10 docs) and merge `develop` → `main`.
+- [x] **Checkpoint / PR #10:** Push `develop` (`b113584`–`1c233c4`, `CL 10.5` + Component 10 docs) and merge `develop` → `main` (merged via PR #14 `9f9b0a7` & PR #15 `a2bf60e`).
 
 ## Component 11: Multi-Tenant Company Isolation & Cloudflare Access Identity (Post-MVP #2)
 
@@ -80,7 +80,7 @@ See detailed design in [`tasks/plan.md`](plan.md).
 - [x] **Task 11.5 (`feat(ui-identity)`):** Add `GET /api/me` and `POST /api/access-requests`, show active user email + company badge in Angular top bar, add **"Try Demo Audit"** (`農藥進99001`) button, and add **"Join Company"** application dialog for un-allowlisted users. *(M: `routes_identity.py`, `compliance-api.service.ts`, `app.component.*`, `join-company-dialog.component.ts`)*
 - [x] **Task 11.6 (`feat(admin-onboarding)`):** Add `POST /api/access-requests` plus admin-only (`role == 'admin'`) `GET /api/admin/access-requests` and `POST /api/admin/company-users` to assign/approve a user into a company. *(S: `routes_identity.py`, `test_identity_routes.py`)*
 - [x] **Task 11.7 (`feat(rate-limit)`):** Add Cloudflare Workers `ratelimits` binding in `wrangler.jsonc` keyed by verified email on Gemini `POST` routes in `src/worker.ts`. *(S: `wrangler.jsonc`, `src/worker.ts`)*
-- [ ] **Checkpoint / PR #11:** Review & merge `develop` → `main` for Component 11.
+- [x] **Checkpoint / PR #11:** Review & merge `develop` → `main` for Component 11 (merged via PR #16 `322c985`).
 
 ## Component 12: Company Billing Pool, 5 Free AI Calls & NewebPay Checkout
 
@@ -88,7 +88,7 @@ See detailed design in [`tasks/plan.md`](plan.md).
 - [x] **CL 12.2 (`feat(billing-service)`):** Add Gemini token telemetry (`parser.py`, `copilot.py`) and `billing.py` (5-free-call grant, `token_cost × 1.5x` deduction, `admin_exempt` logging, NewebPay AES-256-CBC + `TradeSha` helpers, `test_billing.py`).
 - [x] **CL 12.3 (`feat(billing-api)`):** Wire `402` quota gate + usage recording into `routes_documents.py` & `routes_copilot.py`, add `routes_billing.py` (`/api/billing/summary`, `/checkout`, `/newebpay/notify`, `/newebpay/return`, `/api/admin/companies/{id}/credits`), and exempt NewebPay callbacks in `src/worker.ts`.
 - [x] **CL 12.4 (`feat(ui-billing)`):** Add top-bar quota chip, `BillingDialogComponent` (`MatDialog`, `MatCard`, `MatChips`, `MatProgressBar`, `responsive-table`, NewebPay MPG form submit), `402` auto-open, and `payment=pending` polling (`compliance.models.ts`, `compliance-api.service.ts`, `app.component.*`).
-- [ ] **Checkpoint / PR #12:** Review & merge `develop` → `main` for Component 12.
+- [x] **Checkpoint / PR #12:** Review & merge `develop` → `main` for Component 12 (merged via PR #23 `738b811`; billing follow-ups PRs #24–#26).
 
 ## Future Enhancements (Post-MVP)
 
