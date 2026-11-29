@@ -119,3 +119,4 @@ application_default_credentials.json
 Thumbs.db
 /graphify-out/
 .neon
+demo_fixtures/*.mp4
