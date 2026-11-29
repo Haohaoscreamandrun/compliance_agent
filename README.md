@@ -24,14 +24,11 @@ Agrochemical RA specialists managing 10–500+ registered permits routinely spen
 
 **Compliance Agent** automates this cross-referencing into a deterministic, auditable **Label Update Checklist**—where every finding links directly back to interactive `[doc_id, page, box_2d]` vector highlights on the source documents rather than ungrounded chatbot prose.
 
-<!--
 ## Preview
 
-> Demo GIF & screenshots coming soon — store synthetic demo captures in `docs/assets/` (already allowlisted in `.gitignore`):
-> - `docs/assets/demo-walkthrough.gif` — Checklist → `查看差異` side-by-side SVG highlight → Light/Dark toggle
-> - `docs/assets/workspace-dark.png` — Dark mode audit workspace with bounding-box overlay
-> - `docs/assets/diff-viewer-light.png` — Light mode side-by-side diff viewer
--->
+End-to-end walkthrough of the public demo (`農藥進99001`): **試用範例 → 載入基準文件 → 執行合規審查 → Side-by-side `Diff` bounding-box highlights & `未登載使用範圍`**.
+
+https://github.com/user-attachments/assets/90c8cbc1-daf8-4427-a636-5c4c3cae8a2b
 
 ---
 
