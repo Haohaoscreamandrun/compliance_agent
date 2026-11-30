@@ -103,6 +103,20 @@ flowchart LR
 
 ---
 
+## Evaluation & Benchmarks
+
+Automated evaluation is governed by [docs/specs/SPEC-compliance-eval.md](docs/specs/SPEC-compliance-eval.md) with latest measured results in [docs/evals/latest_benchmark.md](docs/evals/latest_benchmark.md):
+
+- **Tier 1 (Offline CI Gate — `$0`, `< 5s`, deterministic):** Enforced in `pytest` (`cd backend && pytest tests/test_eval_regression.py -v`) across 7 golden scenarios (`1.0000` finding recall/precision/F1, status accuracy, tool coverage, citation grounding, and schema validity).
+- **Tier 2 (Opt-In Live Multimodal VLM + E2E — `2026-11-30T14:53:39Z` on synthetic `99001/` PDFs):**
+  - **Field Extraction Accuracy:** `0.9167` (`>= 0.90` gate) | **GHS & H-Code F1:** `1.0000` (`>= 0.90` gate)
+  - **TECO Cover-Page Skip Rate:** `1.0000` | **Spatial Bounds Validity (`0–1000`):** `1.0000` (`75/75` boxes valid)
+  - **E2E Finding Recall / Precision:** `1.0000` / `0.6250` (`pending_moa_approval` status matched)
+  - **Telemetry:** `16,980` prompt / `7,170` output tokens (`$0.0056` USD total), `p50`/`p95` `38.3s` / `41.0s`, `0.75` fallback rate (`gemini-3.8-flash` `504` failover to `gemini-3.5-flash-lite`; `02_msds` digital-text fast path completed on `gemini-3.8-flash` in `9.7s`).
+  - Run locally: `cd backend && python -m app.evals.runner --mode live --out ../docs/evals/latest_benchmark.md`
+
+---
+
 ## Repository Structure
 
 ```text

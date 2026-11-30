@@ -1,0 +1,121 @@
+{
+  "reg_no": "農藥進99001",
+  "moa_snapshot": {
+    "reg_no": "農藥進99001",
+    "permit_type": "農藥進",
+    "permit_number": "99001",
+    "chinese_name": "綠安寧",
+    "pesticide_code": "F999",
+    "english_name": "Verdantizole",
+    "brand_name": "翠盾",
+    "company_name": "範例農業科技股份有限公司",
+    "foreign_manufacturer": "DemoChem Manufacturing GmbH",
+    "formulation": "水懸劑",
+    "content_pct": "25%",
+    "valid_until_roc": "120/06/30",
+    "revocation_status": null,
+    "approved_usages_json": [
+      {
+        "作物名稱": "水稻",
+        "病蟲害名稱": "紋枯病",
+        "每公頃使用用藥量": "0.5 公升",
+        "稀釋倍數": "2000",
+        "使用時期": "發病初期開始施藥。",
+        "施藥間隔": "10",
+        "施用次數": "2",
+        "安全採收期": "14",
+        "注意事項": "1. 避免高溫時段噴施。2. 輪流使用不同作用機制藥劑。"
+      },
+      {
+        "作物名稱": "柑桔類",
+        "病蟲害名稱": "黑點病",
+        "每公頃使用用藥量": "0.6 公升",
+        "稀釋倍數": "1500",
+        "使用時期": "謝花後至幼果期施藥。",
+        "施藥間隔": "14",
+        "施用次數": "3",
+        "安全採收期": "21",
+        "注意事項": "1. 施藥時避免藥液飄散至鄰田。2. 本劑對蜜蜂相對無毒。"
+      },
+      {
+        "作物名稱": "茶",
+        "病蟲害名稱": "炭疽病",
+        "每公頃使用用藥量": "0.4 公升",
+        "稀釋倍數": "2500",
+        "使用時期": "發病初期施藥。",
+        "施藥間隔": "10",
+        "施用次數": "2",
+        "安全採收期": "21",
+        "注意事項": "採收前21日停止施藥。"
+      }
+    ]
+  },
+  "documents": {
+    "label": {
+      "filename": "01_label_99001.pdf",
+      "doc_type": "label",
+      "page_count": 3,
+      "scalar_fields": {
+        "reg_no": ["農藥進99001"],
+        "common_name": ["綠安寧"],
+        "dosage_and_content": ["25%"],
+        "formulation_type": ["水懸劑", "SC"],
+        "foreign_manufacturer_name": ["DemoChem Manufacturing GmbH"],
+        "local_permit_holder_name": ["範例農業科技股份有限公司"],
+        "signal_word": ["警告"]
+      },
+      "ghs_pictograms": ["GHS07"],
+      "h_codes": ["H319", "H303"],
+      "expected_crop_pairs": [
+        ["水稻", "紋枯病"],
+        ["柑桔類", "黑點病"]
+      ]
+    },
+    "msds": {
+      "filename": "02_msds_99001_v5.pdf",
+      "doc_type": "msds",
+      "page_count": 4,
+      "scalar_fields": {
+        "common_name": ["綠安寧", "Verdantizole"],
+        "dosage_and_content": ["25%"],
+        "formulation_type": ["SC", "水懸劑"],
+        "issued_version": ["5.0", "Version 5.0", "2026-08-15"]
+      },
+      "ghs_pictograms": ["GHS07", "GHS09"],
+      "h_codes": ["H319", "H303", "H410"]
+    },
+    "change_cert": {
+      "filename": "03_change_cert_99001.pdf",
+      "doc_type": "change_cert",
+      "page_count": 3,
+      "forbidden_pages": [1],
+      "scalar_fields": {
+        "cert_subtype": ["loa"],
+        "effective_date": ["2026-09-10"],
+        "authorizing_entity_name": ["Helios AgroScience Holding AG"],
+        "authorized_entity_name": ["範例農業科技股份有限公司", "Demo AgroTech Co., Ltd."],
+        "certified_factory_name": ["Helios AgroScience S.A."]
+      },
+      "expected_product_common_names": ["Verdantizole"]
+    },
+    "official_letter": {
+      "filename": "04_official_letter_99001.pdf",
+      "doc_type": "official_letter",
+      "page_count": 1,
+      "scalar_fields": {
+        "issue_number": ["防檢二字第1159900123號"],
+        "issue_date": ["2026-10-01"],
+        "compliance_deadline": ["2027-04-01"]
+      },
+      "expected_reg_nos": ["農藥進99001"],
+      "mandate_substrings": ["水生生物"]
+    }
+  },
+  "expected_e2e_findings": [
+    ["factory_source_change", "pending_moa_approval"],
+    ["moa_registry_sync", "pending_moa_approval"],
+    ["ghs_hazard_drift", "must_update"],
+    ["ghs_hazard_drift", "must_update"],
+    ["official_letter_mandate", "must_update"]
+  ]
+}

@@ -1,0 +1,478 @@
+{
+  "cases": [
+    {
+      "case_id": "case_99001_full_cascade",
+      "kind": "audit",
+      "description": "Synthetic 99001 full cascade: factory change, MOA drift, GHS09/H410 drift, and official letter mandate.",
+      "reg_no": "農藥進99001",
+      "moa": {
+        "reg_no": "農藥進99001",
+        "permit_type": "農藥進",
+        "permit_number": "99001",
+        "chinese_name": "綠安寧",
+        "english_name": "Verdantizole",
+        "company_name": "範例農業科技股份有限公司",
+        "foreign_manufacturer": "DemoChem Manufacturing GmbH",
+        "formulation": "水懸劑",
+        "content_pct": "25%",
+        "valid_until_roc": "120/06/30",
+        "stale": false
+      },
+      "documents": [
+        {
+          "doc_id": "eval_label_99001",
+          "filename": "01_label_99001.pdf",
+          "doc_type": "label",
+          "reg_no": "農藥進99001",
+          "is_active_baseline": true,
+          "page_count": 3,
+          "uploaded_at": "2026-08-01T00:00:00Z",
+          "extracted_data": {
+            "reg_no": {"verbatim_text": "農藥進字第99001號", "value": "農藥進99001", "page": 1, "box_2d": [100, 100, 150, 400]},
+            "common_name": {"verbatim_text": "綠安寧", "value": "綠安寧", "page": 1, "box_2d": [160, 100, 210, 350]},
+            "formulation_type": {"verbatim_text": "水懸劑（SC）", "value": "水懸劑", "page": 1, "box_2d": [220, 100, 260, 350]},
+            "dosage_and_content": {"verbatim_text": "25%", "value": "25%", "page": 1, "box_2d": [220, 360, 260, 450]},
+            "foreign_manufacturer_name": {"verbatim_text": "DemoChem Manufacturing GmbH", "value": "DemoChem Manufacturing GmbH", "page": 1, "box_2d": [500, 100, 560, 650]},
+            "local_permit_holder_name": {"verbatim_text": "範例農業科技股份有限公司", "value": "範例農業科技股份有限公司", "page": 1, "box_2d": [420, 100, 470, 600]},
+            "ghs_pictograms": [
+              {"verbatim_text": "GHS07", "value": "GHS07", "page": 1, "box_2d": [300, 100, 390, 220]}
+            ],
+            "hazard_statements": [
+              {"verbatim_text": "造成嚴重眼睛刺激（H319）", "value": "H319", "page": 2, "box_2d": [260, 100, 300, 520]},
+              {"verbatim_text": "吞食可能有害（H303）", "value": "H303", "page": 2, "box_2d": [260, 530, 300, 820]}
+            ]
+          }
+        },
+        {
+          "doc_id": "eval_msds_99001_v5",
+          "filename": "02_msds_99001_v5.pdf",
+          "doc_type": "msds",
+          "reg_no": "農藥進99001",
+          "is_active_baseline": false,
+          "page_count": 4,
+          "uploaded_at": "2026-08-15T00:00:00Z",
+          "extracted_data": {
+            "common_name": {"verbatim_text": "Verdantizole", "value": "Verdantizole", "page": 1, "box_2d": [140, 200, 180, 450]},
+            "formulation_type": {"verbatim_text": "SC", "value": "SC", "page": 1, "box_2d": [190, 200, 230, 320]},
+            "dosage_and_content": {"verbatim_text": "25%", "value": "25%", "page": 1, "box_2d": [190, 330, 230, 420]},
+            "issued_version": {"verbatim_text": "Version 5.0", "value": "5.0", "page": 1, "box_2d": [70, 500, 110, 750]},
+            "sec2_ghs_pictograms": [
+              {"verbatim_text": "GHS07", "value": "GHS07", "page": 1, "box_2d": [510, 100, 590, 190]},
+              {"verbatim_text": "GHS09", "value": "GHS09", "page": 1, "box_2d": [510, 210, 590, 300]}
+            ],
+            "sec2_hazard_statements": [
+              {"verbatim_text": "H319：造成嚴重眼睛刺激", "value": "H319", "page": 1, "box_2d": [610, 100, 640, 600]},
+              {"verbatim_text": "H303：吞食可能有害", "value": "H303", "page": 1, "box_2d": [645, 100, 675, 550]},
+              {"verbatim_text": "H410：對水生生物毒性非常大並具有長期持續影響", "value": "H410", "page": 1, "box_2d": [680, 100, 720, 720]}
+            ]
+          }
+        },
+        {
+          "doc_id": "eval_cert_99001",
+          "filename": "03_change_cert_99001.pdf",
+          "doc_type": "change_cert",
+          "reg_no": "農藥進99001",
+          "is_active_baseline": false,
+          "page_count": 3,
+          "uploaded_at": "2026-09-20T00:00:00Z",
+          "extracted_data": {
+            "cert_subtype": {"verbatim_text": "Letter of Authorization", "value": "loa", "page": 2, "box_2d": [250, 100, 290, 450]},
+            "effective_date": {"verbatim_text": "September 10, 2026", "value": "2026-09-10", "page": 2, "box_2d": [210, 100, 240, 360]},
+            "authorizing_entity_name": {"verbatim_text": "Helios AgroScience Holding AG", "value": "Helios AgroScience Holding AG", "page": 2, "box_2d": [330, 220, 360, 560]},
+            "authorized_entity_name": {"verbatim_text": "範例農業科技股份有限公司", "value": "範例農業科技股份有限公司", "page": 2, "box_2d": [370, 200, 405, 520]},
+            "certified_factory_name": {"verbatim_text": "Helios AgroScience S.A.", "value": "Helios AgroScience S.A.", "page": 2, "box_2d": [460, 420, 495, 720]},
+            "products": [
+              {"common_name": {"verbatim_text": "Verdantizole", "value": "Verdantizole", "page": 2, "box_2d": [415, 420, 450, 620]}}
+            ]
+          }
+        },
+        {
+          "doc_id": "eval_letter_99001",
+          "filename": "04_official_letter_99001.pdf",
+          "doc_type": "official_letter",
+          "reg_no": "農藥進99001",
+          "is_active_baseline": false,
+          "page_count": 1,
+          "uploaded_at": "2026-10-01T00:00:00Z",
+          "extracted_data": {
+            "issue_number": {"verbatim_text": "防檢二字第1159900123號", "value": "防檢二字第1159900123號", "page": 1, "box_2d": [150, 100, 185, 450]},
+            "affected_reg_nos": [
+              {"verbatim_text": "農藥進字第99001號", "value": "農藥進99001", "page": 1, "box_2d": [260, 250, 295, 450]}
+            ],
+            "chinese_common_names": [
+              {"verbatim_text": "綠安寧", "value": "綠安寧", "page": 1, "box_2d": [260, 550, 295, 650]}
+            ],
+            "mandate_clauses": [
+              {"verbatim_text": "本劑對水生生物具高毒性，請勿使用於水源保護區及魚塭周邊", "value": "本劑對水生生物具高毒性，請勿使用於水源保護區及魚塭周邊", "page": 1, "box_2d": [450, 120, 520, 860]}
+            ]
+          }
+        }
+      ],
+      "phase1_calls": ["lookup_moa_registry", "get_baseline_documents", "search_official_letters", "run_compliance_diff"],
+      "phase2_report_override": null,
+      "expected_findings": [
+        ["factory_source_change", "pending_moa_approval"],
+        ["moa_registry_sync", "pending_moa_approval"],
+        ["ghs_hazard_drift", "must_update"],
+        ["ghs_hazard_drift", "must_update"],
+        ["official_letter_mandate", "must_update"]
+      ],
+      "expected_overall_status": "pending_moa_approval",
+      "expected_moa_stale": false,
+      "expected_msds_doc_id": "eval_msds_99001_v5"
+    },
+    {
+      "case_id": "case_clean_compliant",
+      "kind": "audit",
+      "description": "All sources aligned: zero findings and compliant overall status (false-positive regression gate).",
+      "reg_no": "農藥進99002",
+      "moa": {
+        "reg_no": "農藥進99002",
+        "permit_type": "農藥進",
+        "permit_number": "99002",
+        "chinese_name": "清安寧",
+        "english_name": "Cleanazole",
+        "company_name": "範例農業科技股份有限公司",
+        "foreign_manufacturer": "DemoChem Manufacturing GmbH",
+        "formulation": "水懸劑",
+        "content_pct": "25%",
+        "stale": false
+      },
+      "documents": [
+        {
+          "doc_id": "eval_label_99002",
+          "filename": "label_99002.pdf",
+          "doc_type": "label",
+          "reg_no": "農藥進99002",
+          "is_active_baseline": true,
+          "page_count": 3,
+          "uploaded_at": "2026-08-01T00:00:00Z",
+          "extracted_data": {
+            "reg_no": {"verbatim_text": "農藥進99002", "value": "農藥進99002", "page": 1, "box_2d": [100, 100, 140, 350]},
+            "common_name": {"verbatim_text": "清安寧", "value": "清安寧", "page": 1, "box_2d": [150, 100, 190, 320]},
+            "formulation_type": {"verbatim_text": "水懸劑", "value": "水懸劑", "page": 1, "box_2d": [200, 100, 240, 300]},
+            "dosage_and_content": {"verbatim_text": "25%", "value": "25%", "page": 1, "box_2d": [200, 310, 240, 410]},
+            "foreign_manufacturer_name": {"verbatim_text": "DemoChem Manufacturing GmbH", "value": "DemoChem Manufacturing GmbH", "page": 1, "box_2d": [500, 100, 540, 620]},
+            "local_permit_holder_name": {"verbatim_text": "範例農業科技股份有限公司", "value": "範例農業科技股份有限公司", "page": 1, "box_2d": [420, 100, 460, 580]},
+            "ghs_pictograms": [
+              {"verbatim_text": "GHS07", "value": "GHS07", "page": 1, "box_2d": [300, 100, 380, 200]}
+            ],
+            "hazard_statements": [
+              {"verbatim_text": "造成嚴重眼睛刺激（H319）", "value": "H319", "page": 2, "box_2d": [260, 100, 300, 520]}
+            ]
+          }
+        },
+        {
+          "doc_id": "eval_msds_99002",
+          "filename": "msds_99002.pdf",
+          "doc_type": "msds",
+          "reg_no": "農藥進99002",
+          "is_active_baseline": false,
+          "page_count": 4,
+          "uploaded_at": "2026-08-10T00:00:00Z",
+          "extracted_data": {
+            "common_name": {"verbatim_text": "Cleanazole", "value": "Cleanazole", "page": 1, "box_2d": [140, 200, 180, 420]},
+            "formulation_type": {"verbatim_text": "SC", "value": "SC", "page": 1, "box_2d": [190, 200, 230, 300]},
+            "dosage_and_content": {"verbatim_text": "25%", "value": "25%", "page": 1, "box_2d": [190, 310, 230, 400]},
+            "issued_version": {"verbatim_text": "Version 2.0", "value": "2.0", "page": 1, "box_2d": [70, 500, 110, 720]},
+            "sec2_ghs_pictograms": [
+              {"verbatim_text": "GHS07", "value": "GHS07", "page": 1, "box_2d": [510, 100, 590, 190]}
+            ],
+            "sec2_hazard_statements": [
+              {"verbatim_text": "H319: Causes serious eye irritation", "value": "H319", "page": 1, "box_2d": [610, 100, 645, 580]}
+            ]
+          }
+        },
+        {
+          "doc_id": "eval_cert_99002",
+          "filename": "loa_99002.pdf",
+          "doc_type": "change_cert",
+          "reg_no": "農藥進99002",
+          "is_active_baseline": false,
+          "page_count": 2,
+          "uploaded_at": "2026-08-12T00:00:00Z",
+          "extracted_data": {
+            "cert_subtype": {"verbatim_text": "Letter of Authorization", "value": "loa", "page": 1, "box_2d": [200, 100, 240, 450]},
+            "authorized_entity_name": {"verbatim_text": "範例農業科技股份有限公司", "value": "範例農業科技股份有限公司", "page": 1, "box_2d": [360, 180, 400, 540]},
+            "certified_factory_name": {"verbatim_text": "DemoChem Manufacturing GmbH", "value": "DemoChem Manufacturing GmbH", "page": 1, "box_2d": [460, 200, 500, 650]},
+            "products": [
+              {"common_name": {"verbatim_text": "Cleanazole", "value": "Cleanazole", "page": 1, "box_2d": [410, 200, 445, 500]}}
+            ]
+          }
+        }
+      ],
+      "phase1_calls": ["lookup_moa_registry", "get_baseline_documents", "search_official_letters", "run_compliance_diff"],
+      "phase2_report_override": null,
+      "expected_findings": [],
+      "expected_overall_status": "compliant",
+      "expected_moa_stale": false
+    },
+    {
+      "case_id": "case_entity_alias_confirmed",
+      "kind": "audit",
+      "description": "Confirmed bilingual entity alias suppresses false local entity mismatch finding.",
+      "reg_no": "農藥進99003",
+      "confirmed_aliases": [
+        ["範例農業科技股份有限公司", "Demo AgroTech Co., Ltd."]
+      ],
+      "moa": {
+        "reg_no": "農藥進99003",
+        "permit_type": "農藥進",
+        "permit_number": "99003",
+        "chinese_name": "清安寧",
+        "english_name": "Cleanazole",
+        "company_name": "範例農業科技股份有限公司",
+        "foreign_manufacturer": "DemoChem Manufacturing GmbH",
+        "formulation": "水懸劑",
+        "content_pct": "25%",
+        "stale": false
+      },
+      "documents": [
+        {
+          "doc_id": "eval_label_99003",
+          "filename": "label_99003.pdf",
+          "doc_type": "label",
+          "reg_no": "農藥進99003",
+          "is_active_baseline": true,
+          "page_count": 2,
+          "uploaded_at": "2026-08-01T00:00:00Z",
+          "extracted_data": {
+            "reg_no": {"verbatim_text": "農藥進99003", "value": "農藥進99003", "page": 1, "box_2d": [100, 100, 140, 350]},
+            "common_name": {"verbatim_text": "清安寧", "value": "清安寧", "page": 1, "box_2d": [150, 100, 190, 320]},
+            "formulation_type": {"verbatim_text": "水懸劑", "value": "水懸劑", "page": 1, "box_2d": [200, 100, 240, 300]},
+            "dosage_and_content": {"verbatim_text": "25%", "value": "25%", "page": 1, "box_2d": [200, 310, 240, 410]},
+            "foreign_manufacturer_name": {"verbatim_text": "DemoChem Manufacturing GmbH", "value": "DemoChem Manufacturing GmbH", "page": 1, "box_2d": [500, 100, 540, 620]},
+            "local_permit_holder_name": {"verbatim_text": "範例農業科技股份有限公司", "value": "範例農業科技股份有限公司", "page": 1, "box_2d": [420, 100, 460, 580]},
+            "ghs_pictograms": [
+              {"verbatim_text": "GHS07", "value": "GHS07", "page": 1, "box_2d": [300, 100, 380, 200]}
+            ]
+          }
+        },
+        {
+          "doc_id": "eval_cert_99003",
+          "filename": "loa_99003.pdf",
+          "doc_type": "change_cert",
+          "reg_no": "農藥進99003",
+          "is_active_baseline": false,
+          "page_count": 2,
+          "uploaded_at": "2026-08-12T00:00:00Z",
+          "extracted_data": {
+            "cert_subtype": {"verbatim_text": "Letter of Authorization", "value": "loa", "page": 1, "box_2d": [200, 100, 240, 450]},
+            "authorized_entity_name": {"verbatim_text": "Demo AgroTech Co., Ltd.", "value": "Demo AgroTech Co., Ltd.", "page": 1, "box_2d": [360, 180, 400, 540]},
+            "certified_factory_name": {"verbatim_text": "DemoChem Manufacturing GmbH", "value": "DemoChem Manufacturing GmbH", "page": 1, "box_2d": [460, 200, 500, 650]},
+            "products": [
+              {"common_name": {"verbatim_text": "Cleanazole", "value": "Cleanazole", "page": 1, "box_2d": [410, 200, 445, 500]}}
+            ]
+          }
+        }
+      ],
+      "phase1_calls": ["lookup_moa_registry", "get_baseline_documents", "search_official_letters", "run_compliance_diff"],
+      "phase2_report_override": null,
+      "expected_findings": [],
+      "expected_overall_status": "compliant"
+    },
+    {
+      "case_id": "case_msds_version_selection",
+      "kind": "audit",
+      "description": "Selects latest MSDS Version 10.0 over Version 3.0 even when Version 3.0 was uploaded more recently.",
+      "reg_no": "農藥進99004",
+      "moa": {
+        "reg_no": "農藥進99004",
+        "permit_type": "農藥進",
+        "permit_number": "99004",
+        "chinese_name": "清安寧",
+        "english_name": "Cleanazole",
+        "company_name": "範例農業科技股份有限公司",
+        "foreign_manufacturer": "DemoChem Manufacturing GmbH",
+        "formulation": "水懸劑",
+        "content_pct": "25%",
+        "stale": false
+      },
+      "documents": [
+        {
+          "doc_id": "eval_label_99004",
+          "filename": "label_99004.pdf",
+          "doc_type": "label",
+          "reg_no": "農藥進99004",
+          "is_active_baseline": true,
+          "page_count": 2,
+          "uploaded_at": "2026-01-01T00:00:00Z",
+          "extracted_data": {
+            "reg_no": {"verbatim_text": "農藥進99004", "value": "農藥進99004", "page": 1, "box_2d": [100, 100, 140, 350]},
+            "common_name": {"verbatim_text": "清安寧", "value": "清安寧", "page": 1, "box_2d": [150, 100, 190, 320]},
+            "formulation_type": {"verbatim_text": "水懸劑", "value": "水懸劑", "page": 1, "box_2d": [200, 100, 240, 300]},
+            "dosage_and_content": {"verbatim_text": "25%", "value": "25%", "page": 1, "box_2d": [200, 310, 240, 410]},
+            "foreign_manufacturer_name": {"verbatim_text": "DemoChem Manufacturing GmbH", "value": "DemoChem Manufacturing GmbH", "page": 1, "box_2d": [500, 100, 540, 620]},
+            "local_permit_holder_name": {"verbatim_text": "範例農業科技股份有限公司", "value": "範例農業科技股份有限公司", "page": 1, "box_2d": [420, 100, 460, 580]},
+            "ghs_pictograms": [
+              {"verbatim_text": "GHS07", "value": "GHS07", "page": 1, "box_2d": [300, 100, 380, 200]}
+            ]
+          }
+        },
+        {
+          "doc_id": "eval_msds_v3",
+          "filename": "msds_v3.pdf",
+          "doc_type": "msds",
+          "reg_no": "農藥進99004",
+          "is_active_baseline": false,
+          "page_count": 4,
+          "uploaded_at": "2026-03-01T00:00:00Z",
+          "extracted_data": {
+            "common_name": {"verbatim_text": "Cleanazole", "value": "Cleanazole", "page": 1, "box_2d": [140, 200, 180, 420]},
+            "formulation_type": {"verbatim_text": "SC", "value": "SC", "page": 1, "box_2d": [190, 200, 230, 300]},
+            "dosage_and_content": {"verbatim_text": "25%", "value": "25%", "page": 1, "box_2d": [190, 310, 230, 400]},
+            "issued_version": {"verbatim_text": "Version 3.0", "value": "3.0", "page": 1, "box_2d": [70, 500, 110, 720]},
+            "sec2_ghs_pictograms": [
+              {"verbatim_text": "GHS07", "value": "GHS07", "page": 1, "box_2d": [510, 100, 590, 190]}
+            ]
+          }
+        },
+        {
+          "doc_id": "eval_msds_v10",
+          "filename": "msds_v10.pdf",
+          "doc_type": "msds",
+          "reg_no": "農藥進99004",
+          "is_active_baseline": false,
+          "page_count": 4,
+          "uploaded_at": "2026-01-15T00:00:00Z",
+          "extracted_data": {
+            "common_name": {"verbatim_text": "Cleanazole", "value": "Cleanazole", "page": 1, "box_2d": [140, 200, 180, 420]},
+            "formulation_type": {"verbatim_text": "SC", "value": "SC", "page": 1, "box_2d": [190, 200, 230, 300]},
+            "dosage_and_content": {"verbatim_text": "25%", "value": "25%", "page": 1, "box_2d": [190, 310, 230, 400]},
+            "issued_version": {"verbatim_text": "Version 10.0", "value": "10.0", "page": 1, "box_2d": [70, 500, 110, 720]},
+            "sec2_ghs_pictograms": [
+              {"verbatim_text": "GHS07", "value": "GHS07", "page": 1, "box_2d": [510, 100, 590, 190]},
+              {"verbatim_text": "GHS09", "value": "GHS09", "page": 1, "box_2d": [510, 210, 590, 300]}
+            ]
+          }
+        }
+      ],
+      "phase1_calls": ["lookup_moa_registry", "get_baseline_documents", "search_official_letters", "run_compliance_diff"],
+      "phase2_report_override": null,
+      "expected_findings": [
+        ["ghs_hazard_drift", "must_update"]
+      ],
+      "expected_overall_status": "action_required",
+      "expected_msds_doc_id": "eval_msds_v10"
+    },
+    {
+      "case_id": "case_citation_grounding_guardrail",
+      "kind": "audit",
+      "description": "Forces missing Phase-1 tools and strips fabricated Phase-2 doc_id citation while preserving deterministic findings.",
+      "reg_no": "農藥進99005",
+      "moa": {
+        "reg_no": "農藥進99005",
+        "permit_type": "農藥進",
+        "permit_number": "99005",
+        "chinese_name": "清安寧",
+        "english_name": "Cleanazole",
+        "company_name": "範例農業科技股份有限公司",
+        "foreign_manufacturer": "DemoChem Manufacturing GmbH",
+        "formulation": "水懸劑",
+        "content_pct": "25%",
+        "stale": false
+      },
+      "documents": [
+        {
+          "doc_id": "eval_label_99005",
+          "filename": "label_99005.pdf",
+          "doc_type": "label",
+          "reg_no": "農藥進99005",
+          "is_active_baseline": true,
+          "page_count": 3,
+          "uploaded_at": "2026-08-01T00:00:00Z",
+          "extracted_data": {
+            "reg_no": {"verbatim_text": "農藥進99005", "value": "農藥進99005", "page": 1, "box_2d": [100, 100, 140, 350]},
+            "common_name": {"verbatim_text": "清安寧", "value": "清安寧", "page": 1, "box_2d": [150, 100, 190, 320]},
+            "formulation_type": {"verbatim_text": "水懸劑", "value": "水懸劑", "page": 1, "box_2d": [200, 100, 240, 300]},
+            "dosage_and_content": {"verbatim_text": "25%", "value": "25%", "page": 1, "box_2d": [200, 310, 240, 410]},
+            "foreign_manufacturer_name": {"verbatim_text": "DemoChem Manufacturing GmbH", "value": "DemoChem Manufacturing GmbH", "page": 1, "box_2d": [500, 100, 540, 620]},
+            "local_permit_holder_name": {"verbatim_text": "範例農業科技股份有限公司", "value": "範例農業科技股份有限公司", "page": 1, "box_2d": [420, 100, 460, 580]},
+            "ghs_pictograms": [
+              {"verbatim_text": "GHS07", "value": "GHS07", "page": 1, "box_2d": [300, 100, 380, 200]}
+            ]
+          }
+        },
+        {
+          "doc_id": "eval_msds_99005",
+          "filename": "msds_99005.pdf",
+          "doc_type": "msds",
+          "reg_no": "農藥進99005",
+          "is_active_baseline": false,
+          "page_count": 4,
+          "uploaded_at": "2026-08-10T00:00:00Z",
+          "extracted_data": {
+            "common_name": {"verbatim_text": "Cleanazole", "value": "Cleanazole", "page": 1, "box_2d": [140, 200, 180, 420]},
+            "formulation_type": {"verbatim_text": "SC", "value": "SC", "page": 1, "box_2d": [190, 200, 230, 300]},
+            "dosage_and_content": {"verbatim_text": "25%", "value": "25%", "page": 1, "box_2d": [190, 310, 230, 400]},
+            "issued_version": {"verbatim_text": "Version 2.0", "value": "2.0", "page": 1, "box_2d": [70, 500, 110, 720]},
+            "sec2_ghs_pictograms": [
+              {"verbatim_text": "GHS07", "value": "GHS07", "page": 1, "box_2d": [510, 100, 590, 190]},
+              {"verbatim_text": "GHS09", "value": "GHS09", "page": 1, "box_2d": [510, 210, 590, 300]}
+            ]
+          }
+        }
+      ],
+      "phase1_calls": ["lookup_moa_registry"],
+      "phase2_report_override": {
+        "overall_status": "compliant",
+        "checklist_items": [
+          {
+            "field_name": "使用方法及範圍 (水稻/紋枯病)",
+            "category": "crop_usage_sync",
+            "action_status": "verify_warning",
+            "current_label_value": "2000倍",
+            "recommended_new_value": "2000倍",
+            "rationale": "Mocked Phase 2 crop item with hallucinated doc_id.",
+            "current_label_citation": {
+              "doc_id": "fabricated_doc_999",
+              "page": 9,
+              "box_2d": [100, 100, 200, 200],
+              "verbatim_quote": "fabricated"
+            },
+            "supporting_citations": []
+          }
+        ]
+      },
+      "expected_findings": [
+        ["ghs_hazard_drift", "must_update"]
+      ],
+      "expected_overall_status": "action_required"
+    },
+    {
+      "case_id": "case_stale_moa_and_missing_label",
+      "kind": "audit",
+      "description": "Stale MOA cache fallback with missing baseline label forces needs_verification.",
+      "reg_no": "農藥進99006",
+      "moa": {
+        "reg_no": "農藥進99006",
+        "permit_type": "農藥進",
+        "permit_number": "99006",
+        "chinese_name": "清安寧",
+        "english_name": "Cleanazole",
+        "company_name": "範例農業科技股份有限公司",
+        "foreign_manufacturer": "DemoChem Manufacturing GmbH",
+        "formulation": "水懸劑",
+        "content_pct": "25%",
+        "stale": true
+      },
+      "documents": [],
+      "phase1_calls": ["lookup_moa_registry", "get_baseline_documents", "search_official_letters", "run_compliance_diff"],
+      "phase2_report_override": null,
+      "expected_findings": [],
+      "expected_overall_status": "needs_verification",
+      "expected_moa_stale": true
+    },
+    {
+      "case_id": "case_window_and_bbox_bounds",
+      "kind": "window_bounds",
+      "description": "Window bounds filter drops out-of-window page hallucinations and GroundedField enforces [0,1000] bbox bounds.",
+      "valid_pages": [1, 2, 3, 4, 5],
+      "in_window_page": 2,
+      "out_of_window_page": 7,
+      "inverted_box": [200, 300, 100, 400],
+      "expected_normalized_box": [100, 300, 200, 400],
+      "invalid_out_of_range_box": [1200, 100, 1300, 200]
+    }
+  ]
+}
