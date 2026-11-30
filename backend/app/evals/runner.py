@@ -8,6 +8,7 @@ from dataclasses import asdict
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import tempfile
 import time
 from types import SimpleNamespace
 from typing import Any
@@ -16,22 +17,38 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 from pydantic import ValidationError
 
+from app.config import Settings
 from app.db.models import Document, MoaRegistry
 from app.evals.metrics import (
     CaseEvalScore,
+    DocExtractionScore,
     EvalSummary,
+    LiveEvalSummary,
     aggregate_eval_summary,
+    aggregate_live_summary,
     score_audit_case,
+    score_extraction_fields,
 )
-from app.schemas.extraction import ProductLabelExtraction
+from app.schemas.extraction import (
+    MsdsExtraction,
+    NotarizedCertExtraction,
+    OfficialLetterExtraction,
+    ProductLabelExtraction,
+)
 from app.schemas.grounded import GroundedField
 from app.schemas.report import ComplianceAuditReport
-from app.services.copilot import run_compliance_audit
-from app.services.parser import _filter_to_window_bounds
+from app.services.cascade_diff import run_cascade_diff
+from app.services.copilot import _derive_overall_status, run_compliance_audit
+from app.services.genai_client import build_genai_client
+from app.services.parser import _filter_to_window_bounds, parse_document_pages
+from app.services.preprocessor import preprocess_upload_in_memory
 from app.services.tools import CopilotToolset
 
 DEFAULT_GOLDEN_CASES_PATH = (
     Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "evals" / "golden_cases.json"
+)
+DEFAULT_LIVE_FIXTURE_DIR = (
+    Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "evals" / "99001"
 )
 REQUIRED_TOOLS: tuple[str, ...] = (
     "lookup_moa_registry",
@@ -310,22 +327,210 @@ def format_markdown_report(summary: EvalSummary, cases: Sequence[CaseEvalScore])
     return "\n".join(lines) + "\n"
 
 
+async def run_live_eval(
+    fixture_dir: Path = DEFAULT_LIVE_FIXTURE_DIR,
+    *,
+    client: Any | None = None,
+    settings: Settings | None = None,
+) -> tuple[LiveEvalSummary, list[DocExtractionScore], list[tuple[str, str]]]:
+    """Run opt-in Tier-2 multimodal VLM + E2E compliance eval on synthetic 99001 PDFs."""
+    gt = json.loads((fixture_dir / "ground_truth.json").read_text(encoding="utf-8"))
+    cfg = settings or Settings()
+    genai_client = client if client is not None else build_genai_client(cfg)
+
+    doc_scores: list[DocExtractionScore] = []
+    extracted_by_type: dict[str, Any] = {}
+    with tempfile.TemporaryDirectory(prefix="eval_live_") as tmp_dir:
+        tmp_storage = Path(tmp_dir)
+        for doc_type in ("label", "msds", "change_cert", "official_letter"):
+            gt_doc = gt["documents"][doc_type]
+            pdf_path = fixture_dir / gt_doc["filename"]
+            pages = preprocess_upload_in_memory(
+                raw_bytes=pdf_path.read_bytes(),
+                filename=gt_doc["filename"],
+                doc_id=f"live_{doc_type}_99001",
+                storage_dir=tmp_storage,
+                max_edge_px=cfg.page_image_max_edge_px,
+                webp_quality=cfg.page_image_webp_quality,
+            )
+            t0 = time.perf_counter()
+            parse_res = await parse_document_pages(
+                client=genai_client,
+                model_name=cfg.gemini_parse_model,
+                doc_type=doc_type,
+                pages=pages,
+                fallback_models=cfg.gemini_parse_fallback_models,
+            )
+            elapsed_ms = (time.perf_counter() - t0) * 1000.0
+            extracted_by_type[doc_type] = parse_res.extraction
+            doc_scores.append(
+                score_extraction_fields(
+                    doc_type=doc_type,
+                    filename=gt_doc["filename"],
+                    extraction=parse_res.extraction,
+                    gt_doc=gt_doc,
+                    model_used=parse_res.model_used,
+                    used_fallback=parse_res.used_fallback,
+                    latency_ms=elapsed_ms,
+                    prompt_tokens=parse_res.prompt_tokens,
+                    output_tokens=parse_res.output_tokens,
+                )
+            )
+
+    moa_raw = gt["moa_snapshot"]
+    moa_row = MoaRegistry(
+        reg_no=moa_raw["reg_no"],
+        permit_type=moa_raw["permit_type"],
+        permit_number=moa_raw["permit_number"],
+        chinese_name=moa_raw["chinese_name"],
+        pesticide_code=moa_raw.get("pesticide_code"),
+        english_name=moa_raw.get("english_name"),
+        brand_name=moa_raw.get("brand_name"),
+        company_name=moa_raw.get("company_name"),
+        foreign_manufacturer=moa_raw.get("foreign_manufacturer"),
+        formulation=moa_raw.get("formulation"),
+        content_pct=moa_raw.get("content_pct"),
+        valid_until_roc=moa_raw.get("valid_until_roc"),
+        revocation_status=moa_raw.get("revocation_status"),
+        approved_usages_json=moa_raw.get("approved_usages_json"),
+        raw_core_json={},
+        fetched_at=datetime.now(timezone.utc),
+    )
+    label_ext: ProductLabelExtraction = extracted_by_type["label"]
+    msds_ext: MsdsExtraction = extracted_by_type["msds"]
+    cert_ext: NotarizedCertExtraction = extracted_by_type["change_cert"]
+    letter_ext: OfficialLetterExtraction = extracted_by_type["official_letter"]
+
+    findings = run_cascade_diff(
+        reg_no=gt["reg_no"],
+        label=label_ext,
+        label_doc_id="live_label_99001",
+        msds=msds_ext,
+        msds_doc_id="live_msds_99001",
+        change_cert=cert_ext,
+        cert_doc_id="live_change_cert_99001",
+        moa=moa_row,
+        official_letters=[("live_official_letter_99001", letter_ext)],
+    )
+    e2e_findings = [(f.category, f.action_status) for f in findings]
+    e2e_status = _derive_overall_status(findings, has_label=True, has_moa=True)
+    expected_e2e = [(cat, st) for cat, st in gt["expected_e2e_findings"]]
+
+    live_summary = aggregate_live_summary(
+        model_configured=cfg.gemini_parse_model,
+        doc_scores=doc_scores,
+        e2e_predicted_findings=e2e_findings,
+        e2e_expected_findings=expected_e2e,
+        e2e_overall_status=e2e_status,
+        timestamp_utc=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    )
+    return live_summary, doc_scores, e2e_findings
+
+
+def format_combined_json_report(
+    offline_summary: EvalSummary,
+    offline_cases: Sequence[CaseEvalScore],
+    live_summary: LiveEvalSummary,
+    doc_scores: Sequence[DocExtractionScore],
+    e2e_findings: Sequence[tuple[str, str]],
+) -> str:
+    """Serialize combined Tier-1 offline and Tier-2 live benchmark outputs as JSON."""
+    return json.dumps(
+        {
+            "tier1_offline": {
+                "summary": asdict(offline_summary),
+                "cases": [asdict(c) for c in offline_cases],
+            },
+            "tier2_live": {
+                "summary": asdict(live_summary),
+                "documents": [asdict(d) for d in doc_scores],
+                "e2e_findings": [list(pair) for pair in e2e_findings],
+            },
+        },
+        ensure_ascii=False,
+        indent=2,
+    )
+
+
+def format_combined_markdown_report(
+    offline_summary: EvalSummary,
+    offline_cases: Sequence[CaseEvalScore],
+    live_summary: LiveEvalSummary,
+    doc_scores: Sequence[DocExtractionScore],
+    e2e_findings: Sequence[tuple[str, str]],
+) -> str:
+    """Render combined Tier-1 CI Gate and Tier-2 Live Multimodal Benchmark report."""
+    lines = [
+        "# Compliance Agent Evaluation Benchmark",
+        "",
+        f"- **Generated (UTC):** `{live_summary.timestamp_utc}`",
+        f"- **Configured Model:** `{live_summary.model_configured}`",
+        f"- **Models Used:** `{', '.join(live_summary.models_used)}`",
+        f"- **Tier-2 Gates Passed:** `{'PASS' if live_summary.all_gates_passed else 'FAIL'}`",
+        "",
+        "## Tier 2: Live Multimodal VLM + E2E Benchmark (`99001/`)",
+        "",
+        "| Metric | Measured | Gate |",
+        "| :--- | :--- | :--- |",
+        f"| Field Extraction Accuracy | {live_summary.field_accuracy:.4f} | >= 0.90 |",
+        f"| GHS Pictogram & H-Code F1 | {live_summary.ghs_and_hcode_f1:.4f} | >= 0.90 |",
+        f"| TECO Cover-Page Skip Rate | {live_summary.teco_cover_skip_rate:.4f} | == 1.00 |",
+        f"| Spatial Bounds Validity (`0-1000`) | {live_summary.spatial_bounds_validity:.4f} | == 1.00 |",
+        f"| E2E Finding Recall | {live_summary.e2e_finding_recall:.4f} | == 1.00 |",
+        f"| E2E Finding Precision / F1 | {live_summary.e2e_finding_precision:.4f} / {live_summary.e2e_finding_f1:.4f} | - |",
+        f"| E2E Overall Status | `{live_summary.e2e_overall_status}` | `pending_moa_approval` |",
+        f"| Latency p50 / p95 (ms) | {live_summary.latency_p50_ms:.2f} / {live_summary.latency_p95_ms:.2f} | - |",
+        f"| Tokens (Prompt / Output) | {live_summary.total_prompt_tokens} / {live_summary.total_output_tokens} | - |",
+        f"| Estimated Cost (USD) | ${live_summary.estimated_cost_usd:.4f} | - |",
+        f"| Model Fallback Rate | {live_summary.fallback_rate:.4f} | - |",
+        "",
+        "### Per-Document Live Extraction Results",
+        "",
+        "| Document | Model | Fields | GHS/H-Code F1 | TECO Skip | Spatial Valid | Latency (ms) | Tokens (in/out) | Cost (USD) | Notes |",
+        "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+    ]
+    for d in doc_scores:
+        ghs_str = f"{d.ghs_hcode_prf.f1:.2f}" if d.ghs_hcode_prf is not None else "n/a"
+        teco_str = "PASS" if d.teco_skip_passed is True else ("FAIL" if d.teco_skip_passed is False else "n/a")
+        lines.append(
+            f"| `{d.filename}` | `{d.model_used}` | {d.field_matched}/{d.field_total} ({d.field_accuracy:.2f}) | "
+            f"{ghs_str} | {teco_str} | {d.spatial_valid_fields}/{d.spatial_total_fields} | "
+            f"{d.latency_ms:.0f} | {d.prompt_tokens}/{d.output_tokens} | ${d.cost_usd:.4f} | {d.notes or '-'} |"
+        )
+    lines.extend(["", f"### E2E Emitted Findings ({len(e2e_findings)})", ""])
+    for cat, status in e2e_findings:
+        lines.append(f"- `{cat}` -> `{status}`")
+    lines.extend(["", "---", "", format_markdown_report(offline_summary, offline_cases).rstrip()])
+    return "\n".join(lines) + "\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     import asyncio
 
     parser = argparse.ArgumentParser(description="Run Compliance Agent evaluation benchmarks.")
     parser.add_argument("--mode", choices=("offline", "live"), default="offline")
     parser.add_argument("--cases", type=Path, default=DEFAULT_GOLDEN_CASES_PATH)
+    parser.add_argument("--live-dir", type=Path, default=DEFAULT_LIVE_FIXTURE_DIR)
     parser.add_argument("--out", type=Path, default=None, help="Optional Markdown report path.")
     parser.add_argument("--json-out", type=Path, default=None, help="Optional JSON report path.")
     args = parser.parse_args(argv)
 
-    if args.mode == "live":
-        raise NotImplementedError("Live Tier-2 mode is scheduled for Task E4.")
+    offline_summary, offline_cases = asyncio.run(run_offline_eval(args.cases))
+    offline_ok = offline_summary.passed_cases == offline_summary.total_cases
 
-    summary, cases = asyncio.run(run_offline_eval(args.cases))
-    md = format_markdown_report(summary, cases)
-    js = format_json_report(summary, cases)
+    if args.mode == "offline":
+        md = format_markdown_report(offline_summary, offline_cases)
+        js = format_json_report(offline_summary, offline_cases)
+        exit_code = 0 if offline_ok else 1
+    else:
+        live_summary, doc_scores, e2e_findings = asyncio.run(run_live_eval(args.live_dir))
+        md = format_combined_markdown_report(
+            offline_summary, offline_cases, live_summary, doc_scores, e2e_findings
+        )
+        js = format_combined_json_report(
+            offline_summary, offline_cases, live_summary, doc_scores, e2e_findings
+        )
+        exit_code = 0 if (offline_ok and live_summary.all_gates_passed) else 1
 
     if args.out is not None:
         args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -335,7 +540,7 @@ def main(argv: list[str] | None = None) -> int:
         args.json_out.write_text(js, encoding="utf-8")
 
     print(md)
-    return 0 if summary.passed_cases == summary.total_cases else 1
+    return exit_code
 
 
 if __name__ == "__main__":

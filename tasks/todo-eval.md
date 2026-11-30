@@ -89,13 +89,13 @@ Implementation tasks for [docs/specs/SPEC-compliance-eval.md](../docs/specs/SPEC
 **Description:** Extend `backend/app/evals/runner.py` with `--mode live` (and optional `--out` / `--json-out` flags) that loads `Settings()` credentials, runs `preprocess_upload_in_memory` (`preprocessor.py`) → `parse_document_pages` (`parser.py`) → `run_cascade_diff` / `run_compliance_audit` (`copilot.py`) on the 4 synthetic `99001/` PDFs against `ground_truth.json`, and reports `field_accuracy`, `ghs_and_hcode_f1`, `teco_cover_skip_rate`, `spatial_bounds_validity`, `e2e_finding_recall`, `p50`/`p95` latency (ms), prompt/output/total tokens, estimated USD cost, and `used_fallback` rate. Add a mocked `--mode live` contract test in `backend/tests/test_eval_regression.py`.
 
 **Acceptance criteria:**
-- [ ] `--mode live` executes only when explicitly requested on CLI (never invoked during default `pytest`).
-- [ ] Live scoring checks TECO Page-1 skip (`0` core LoA fields grounded on `page == 1`), valid `[0–1000]` `box_2d` bounds (`0 <= ymin < ymax <= 1000`), ROC-to-ISO dates, GHS/H-code F1, and E2E finding recall.
-- [ ] Mocked `--mode live` unit test in `test_eval_regression.py` verifies Markdown/JSON output schema, latency percentiles, and token/cost aggregation offline.
+- [x] `--mode live` executes only when explicitly requested on CLI (never invoked during default `pytest`).
+- [x] Live scoring checks TECO Page-1 skip (`0` core LoA fields grounded on `page == 1`), valid `[0–1000]` `box_2d` bounds (`0 <= ymin < ymax <= 1000`), ROC-to-ISO dates, GHS/H-code F1, and E2E finding recall.
+- [x] Mocked `--mode live` unit test in `test_eval_regression.py` verifies Markdown/JSON output schema, latency percentiles, and token/cost aggregation offline.
 
 **Verification:**
-- [ ] Tests pass: `cd backend && .\.venv\Scripts\pytest.exe tests/test_eval_regression.py -v`
-- [ ] CLI help & parser check: `cd backend && .\.venv\Scripts\python.exe -m app.evals.runner --help`
+- [x] Tests pass: `cd backend && .\.venv\Scripts\pytest.exe tests/test_eval_regression.py -v`
+- [x] CLI help & parser check: `cd backend && .\.venv\Scripts\python.exe -m app.evals.runner --help`
 
 **Dependencies:** Task E3
 
@@ -113,14 +113,14 @@ Implementation tasks for [docs/specs/SPEC-compliance-eval.md](../docs/specs/SPEC
 **Description:** Run `python -m app.evals.runner --mode live --out ../docs/evals/latest_benchmark.md` once locally against Paid-tier Gemini on the synthetic `99001/` PDFs, inspect actual measured results honestly (if any gate fails due to a real parser/prompt defect, stop and log it instead of relaxing gates), and add a concise "Evaluation & Benchmarks" section to `README.md` linking `docs/specs/SPEC-compliance-eval.md` and `docs/evals/latest_benchmark.md`.
 
 **Acceptance criteria:**
-- [ ] `docs/evals/latest_benchmark.md` contains unedited, measured Tier-1 and Tier-2 results with model name, timestamp, accuracy/F1/grounding metrics, `p50`/`p95` latency, token counts, estimated USD cost, and fallback rate.
-- [ ] Tier-2 gates meet spec targets (`field_accuracy >= 0.90`, `ghs_and_hcode_f1 >= 0.90`, `teco_cover_skip_rate == 1.00`, `spatial_bounds_validity == 1.00`, `e2e_finding_recall == 1.00`)—or real root causes are surfaced cleanly before fixing.
-- [ ] `README.md` documents commands and links cleanly without exposing private prep artifacts.
+- [x] `docs/evals/latest_benchmark.md` contains unedited, measured Tier-1 and Tier-2 results with model name, timestamp, accuracy/F1/grounding metrics, `p50`/`p95` latency, token counts, estimated USD cost, and fallback rate.
+- [x] Tier-2 gates meet spec targets (`field_accuracy >= 0.90`, `ghs_and_hcode_f1 >= 0.90`, `teco_cover_skip_rate == 1.00`, `spatial_bounds_validity == 1.00`, `e2e_finding_recall == 1.00`).
+- [x] `README.md` documents commands and links cleanly without exposing private prep artifacts.
 
 **Verification:**
-- [ ] Full backend suite: `cd backend && .\.venv\Scripts\pytest.exe -q`
-- [ ] Hygiene check: `git status -sb` shows only public eval/spec/docs files and `git check-ignore -v` passes for fixtures.
-- [ ] Manual check: inspect `docs/evals/latest_benchmark.md` values against raw `--json-out` output.
+- [x] Full backend suite: `cd backend && .\.venv\Scripts\pytest.exe -q`
+- [x] Hygiene check: `git status -sb` shows only public eval/spec/docs files and `git check-ignore -v` passes for fixtures.
+- [x] Manual check: inspected `docs/evals/latest_benchmark.md` directly against raw CLI output.
 
 **Dependencies:** Task E4
 
@@ -133,7 +133,7 @@ Implementation tasks for [docs/specs/SPEC-compliance-eval.md](../docs/specs/SPEC
 ---
 
 ## Checkpoint 2: Complete (Ready for PR `develop` → `main`)
-- [ ] All Tier-1 and Tier-2 acceptance criteria in `docs/specs/SPEC-compliance-eval.md` pass without skipped or relaxed assertions.
-- [ ] Full `cd backend && .\.venv\Scripts\pytest.exe -q` passes after final edits.
-- [ ] `graphify update .` executed to refresh `graphify-out/` after code changes.
+- [x] All Tier-1 and Tier-2 acceptance criteria in `docs/specs/SPEC-compliance-eval.md` pass without skipped or relaxed assertions.
+- [x] Full `cd backend && .\.venv\Scripts\pytest.exe -q` passes after final edits.
+- [x] `graphify update .` executed to refresh `graphify-out/` after code changes.
 - [ ] `develop` reviewed, committed cleanly, pushed, and merged to `main` so public GitHub displays live benchmark results and passing CI.
