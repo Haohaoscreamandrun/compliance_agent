@@ -136,4 +136,4 @@ Implementation tasks for [docs/specs/SPEC-compliance-eval.md](../docs/specs/SPEC
 - [x] All Tier-1 and Tier-2 acceptance criteria in `docs/specs/SPEC-compliance-eval.md` pass without skipped or relaxed assertions.
 - [x] Full `cd backend && .\.venv\Scripts\pytest.exe -q` passes after final edits.
 - [x] `graphify update .` executed to refresh `graphify-out/` after code changes.
-- [ ] `develop` reviewed, committed cleanly, pushed, and merged to `main` so public GitHub displays live benchmark results and passing CI.
+- [x] `develop` reviewed, committed cleanly, pushed, and merged to `main` so public GitHub displays live benchmark results and passing CI (merged via PR #29 `a851bf6`).
