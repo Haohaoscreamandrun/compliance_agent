@@ -169,3 +169,18 @@ Every compliance finding must carry exact spatial provenance (`[doc_id, page, bo
   * *`opentelemetry-exporter-otlp-proto-grpc`:* Adds large native `grpcio` binaries and increases container image size/cold-start latency unnecessarily when OTLP/HTTP works with every major collector.
   * *Vendor-Locked Tracing SDKs (LangSmith/Langfuse):* Couples core backend code to a third-party SaaS protocol instead of vendor-neutral OpenTelemetry.
   * *Logging Raw Tool Arguments/Outputs in Spans:* Risks exporting confidential MSDSs, LoA certificates, or trade-secret formulations to external telemetry backends.
+
+---
+
+## Decision 12 — CI DevSecOps Pipeline: SAST, SCA & Secret Scanning (CL 4)
+
+* **Context:** This public repository ships Python/FastAPI, TypeScript/Cloudflare Workers, and Angular 19 code handling confidential regulatory PDFs and live API keys. Security checks must run automatically on every PR/push and block production `deploy`.
+* **Chosen Architecture:**
+  * **SAST (`.github/workflows/ci-cd.yml`, `.github/workflows/codeql.yml`):** Runs `bandit -c pyproject.toml -r app -ll -ii` (Medium/High severity and confidence, excluding `tests/`) for fast PR feedback, paired with GitHub **CodeQL** (`python`, `javascript-typescript`) on PR/push and weekly cron for deeper cross-file data-flow analysis.
+  * **SCA (`pip-audit` + `npm audit`):** Runs `pip-audit --desc` for Python packages, `npm audit --omit=dev --audit-level=high` for root Worker deps, and a strict JSON-parsing Node gate for `frontend/` that fails on any `critical` advisory or any `high` advisory outside the 11 explicitly triaged Angular 19 CSR-non-reachable GHSAs (including the two `@angular/router` SSR-only DoS advisories) listed in `docs/security/SECURITY.md`.
+  * **Secret Scanning (`.gitleaks.toml` + pinned MIT Gitleaks CLI):** Downloads Gitleaks `v8.30.1` directly from GitHub Releases, verifies its SHA-256 checksum against `gitleaks_8.30.1_checksums.txt`, and scans full git history (`fetch-depth: 0`) with `--redact`. `.gitleaks.toml` allowlists only the synthetic 32-char AES key in `backend/tests/test_billing.py`.
+  * **Strict Deploy Gate:** Adds `security-scan` to `deploy.needs` so production Cloudflare deployments cannot proceed if SAST, SCA, or Secret Scanning fails.
+* **Forfeited Alternatives:**
+  * *`gitleaks/gitleaks-action`:* Requires a paid commercial license on GitHub Organization repos; downloading the pinned MIT-licensed binary with checksum verification avoids license lock-in and supply-chain drift.
+  * *Blanket `npm audit || true`:* Silently hides new Critical/High supply-chain vulnerabilities; an explicit GHSA allowlist blocks everything unexpected while documenting deferred Angular 19 major-upgrade debt.
+  * *Commercial Paid SAST Suites:* Unnecessary overhead when Bandit + CodeQL + `pip-audit` + `npm audit` + Gitleaks cover all repository languages natively in GitHub Actions.

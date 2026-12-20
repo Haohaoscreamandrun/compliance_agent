@@ -1,0 +1,11 @@
+# Gitleaks configuration for compliance_agent.
+# Extends all default secret-detection rules and allowlists only the synthetic
+# NewebPay unit-test AES key documented in backend/tests/test_billing.py.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic 32-char AES test key used only in NewebPay unit tests"
+paths = ['''^backend/tests/test_billing\.py$''']
+regexes = ['''12345678901234567890123456789012''']

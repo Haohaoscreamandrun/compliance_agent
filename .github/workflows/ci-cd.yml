@@ -37,9 +37,92 @@ jobs:
       - run: npx ng build
       - run: npx ng test --watch=false --browsers=ChromeHeadless
 
+  security-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: SAST (Python Bandit) & SCA (pip-audit)
+        working-directory: backend
+        run: |
+          pip install --upgrade pip && pip install ".[security]"
+          bandit -c pyproject.toml -r app -ll -ii
+          pip-audit --desc
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+      - name: SCA (npm audit — root & triaged Angular 19 frontend)
+        run: |
+          npm audit --omit=dev --audit-level=high
+          cd frontend
+          npm audit --omit=dev --json > /tmp/frontend-audit.json || true
+          node -e '
+            const fs = require("fs");
+            const data = JSON.parse(fs.readFileSync("/tmp/frontend-audit.json", "utf8"));
+            if (!data || !data.vulnerabilities || typeof data.vulnerabilities !== "object") {
+              console.error("Unexpected npm audit JSON output");
+              process.exit(1);
+            }
+            const allowlisted = new Set([
+              "GHSA-48r7-hpm6-gfxm",
+              "GHSA-39pv-4j6c-2g6v",
+              "GHSA-jhpw-976m-542j",
+              "GHSA-p297-fm68-3q8c",
+              "GHSA-jfgx-762w-99vr",
+              "GHSA-58w9-8g37-x9v5",
+              "GHSA-jj27-h5hq-8x99",
+              "GHSA-hh8m-fm6v-7cvg",
+              "GHSA-rgjc-h3x7-9mwg",
+              "GHSA-ff3f-86qr-9cv3",
+              "GHSA-62vg-58rm-qff7",
+            ]);
+            const unexpected = [];
+            for (const [pkg, info] of Object.entries(data.vulnerabilities)) {
+              for (const entry of info.via || []) {
+                if (typeof entry !== "object" || entry === null) continue;
+                const sev = entry.severity;
+                if (sev !== "high" && sev !== "critical") continue;
+                const m = String(entry.url || "").match(/GHSA-[a-z0-9-]+/i);
+                const id = m ? m[0] : "UNKNOWN";
+                if (sev === "critical" || !allowlisted.has(id)) {
+                  unexpected.push(`${pkg}: ${sev} ${id} (${entry.title || ""})`);
+                }
+              }
+            }
+            if (unexpected.length > 0) {
+              console.error("Unallowlisted high/critical frontend advisories:\n" + unexpected.join("\n"));
+              process.exit(1);
+            }
+            console.log("Frontend npm audit passed (only triaged Angular 19 CSR-non-reachable GHSAs present).");
+          '
+
+      - name: Secret Scanning (Gitleaks MIT CLI)
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+        run: |
+          ARCHIVE="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          CHECKSUMS="gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          BASE_URL="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -fsSL "${BASE_URL}/${ARCHIVE}" -o "/tmp/${ARCHIVE}"
+          curl -fsSL "${BASE_URL}/${CHECKSUMS}" -o "/tmp/${CHECKSUMS}"
+          (cd /tmp && grep " ${ARCHIVE}$" "${CHECKSUMS}" | sha256sum -c -)
+          tar -xzf "/tmp/${ARCHIVE}" -C /tmp gitleaks
+          /tmp/gitleaks git --redact --verbose --config .gitleaks.toml
+
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    needs: [test-backend, test-frontend]
+    needs: [test-backend, test-frontend, security-scan]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
