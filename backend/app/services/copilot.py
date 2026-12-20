@@ -20,6 +20,13 @@ from app.schemas.report import (
 from app.services.cascade_diff import CascadeDiffFinding, normalize_reg_no
 from app.services.moa_client import split_reg_no
 from app.services.parser import _generate_with_5xx_fallback, extract_response_json
+from app.services.tool_registry import (
+    ToolPermissionError,
+    ToolRegistry,
+    ToolSandboxPolicy,
+    ToolSchemaError,
+    build_compliance_tool_registry,
+)
 from app.services.tools import CopilotToolset
 
 log = logging.getLogger(__name__)
@@ -43,39 +50,6 @@ Additionally, if `crop_usage_comparison.moa_approved_usages` is non-empty and `c
 1. Wrong numbers (`action_status="must_update"`): mismatched dilution ratio (`稀釋倍數`), dosage per ha (`每公頃使用用藥量`), interval (`施藥間隔`), application count (`施用次數`), or PHI (`安全採收期`). Ground `current_label_citation` to that printed label cell's `{doc_id, page, box_2d, verbatim_quote}`.
 2. Different wording (`action_status="verify_warning"`): differing crop/pest/timing/notes wording (`作物名稱`, `病蟲害名稱`, `使用時期`, `注意事項`/`備註`).
 3. Allowed but not displayed (`action_status="verify_warning"`, `current_label_citation: null`): list MOA-allowed `(作物名稱, 病蟲害名稱)` entries absent from the label so the user knows which allowed crops are omitted due to label layout space."""
-
-
-def _tool_declarations() -> list[types.FunctionDeclaration]:
-    reg_prop = {"reg_no": types.Schema(type=types.Type.STRING, description="Taiwan permit number e.g. 農藥進03225")}
-    return [
-        types.FunctionDeclaration(
-            name="lookup_moa_registry",
-            description="Fetch live Taiwan MOA EIR027 registry snapshot on-call.",
-            parameters=types.Schema(type=types.Type.OBJECT, properties=reg_prop, required=["reg_no"]),
-        ),
-        types.FunctionDeclaration(
-            name="get_baseline_documents",
-            description="Load uploaded label, latest MSDS (by issued_version), and change certificate.",
-            parameters=types.Schema(type=types.Type.OBJECT, properties=reg_prop, required=["reg_no"]),
-        ),
-        types.FunctionDeclaration(
-            name="search_official_letters",
-            description="Find uploaded official letters (公文) matching permit number or common name.",
-            parameters=types.Schema(
-                type=types.Type.OBJECT,
-                properties={
-                    **reg_prop,
-                    "common_name": types.Schema(type=types.Type.STRING, description="Optional Chinese common name"),
-                },
-                required=["reg_no"],
-            ),
-        ),
-        types.FunctionDeclaration(
-            name="run_compliance_diff",
-            description="Run deterministic cascade diff across all loaded sources.",
-            parameters=types.Schema(type=types.Type.OBJECT, properties=reg_prop, required=["reg_no"]),
-        ),
-    ]
 
 
 def _derive_overall_status(
@@ -114,28 +88,6 @@ def _to_checklist_items(findings: list[CascadeDiffFinding]) -> list[ComplianceCh
     return items
 
 
-async def _dispatch_tool(
-    toolset: CopilotToolset, name: str, args: dict[str, Any], canon_reg: str
-) -> dict[str, Any]:
-    raw_reg = args.get("reg_no")
-    target_reg = normalize_reg_no(str(raw_reg)) if raw_reg is not None else canon_reg
-    if target_reg != canon_reg:
-        return {"error": f"Tool reg_no {target_reg!r} does not match target permit {canon_reg!r}."}
-
-    if name == "lookup_moa_registry":
-        return await toolset.lookup_moa_registry(canon_reg)
-    if name == "get_baseline_documents":
-        return await toolset.get_baseline_documents(canon_reg)
-    if name == "search_official_letters":
-        cn = args.get("common_name")
-        return await toolset.search_official_letters(
-            canon_reg, str(cn) if cn is not None else None
-        )
-    if name == "run_compliance_diff":
-        return await toolset.run_compliance_diff(canon_reg)
-    return {"error": f"Unknown tool: {name}"}
-
-
 async def run_compliance_audit(
     *,
     client: genai.Client,
@@ -144,17 +96,26 @@ async def run_compliance_audit(
     model_name: str = "gemini-3.8-flash",
     fallback_models: list[str] | None = None,
     usage_out: dict[str, Any] | None = None,
+    registry: ToolRegistry | None = None,
 ) -> ComplianceAuditReport:
     """Execute Phase 1 tool-calling loop followed by Phase 2 Constrained Decoding."""
     canon_reg = normalize_reg_no(reg_no)
     split_reg_no(canon_reg)  # Validate permit format upfront before calling Gemini
     candidate_models = list(dict.fromkeys([model_name, *(fallback_models or [])]))
 
+    active_registry = registry or build_compliance_tool_registry(
+        toolset,
+        ToolSandboxPolicy(
+            company_id=toolset.company_id,
+            allowed_reg_nos=frozenset({canon_reg}),
+        ),
+    )
+
     # --- Phase 1: Tool-Calling Evidence Gathering ---
     phase1_config = types.GenerateContentConfig(
         system_instruction=_COPILOT_SYSTEM_PROMPT,
         temperature=0.0,
-        tools=[types.Tool(function_declarations=_tool_declarations())],
+        tools=[types.Tool(function_declarations=active_registry.to_gemini_declarations())],
     )
     contents: list[Any] = [
         f"Run a full compliance audit for Taiwan pesticide permit '{canon_reg}'."
@@ -184,7 +145,14 @@ async def run_compliance_audit(
         fn_parts: list[types.Part] = []
         for call in fcalls:
             fn_name = getattr(call, "name", None) or ""
-            result = await _dispatch_tool(toolset, fn_name, dict(call.args or {}), canon_reg)
+            try:
+                result = await active_registry.invoke(
+                    fn_name,
+                    dict(call.args or {}),
+                    source="copilot_phase1",
+                )
+            except (ToolPermissionError, ToolSchemaError) as exc:
+                result = {"error": str(exc)}
             if "error" not in result:
                 called_tools.add(fn_name)
             fn_parts.append(types.Part.from_function_response(name=fn_name, response=result))
@@ -195,14 +163,23 @@ async def run_compliance_audit(
 
     # Guarantee all 4 deterministic steps ran and run_compliance_diff reflects complete state
     if "lookup_moa_registry" not in called_tools:
-        await toolset.lookup_moa_registry(canon_reg)
+        await active_registry.invoke("lookup_moa_registry", {"reg_no": canon_reg}, source="copilot_backfill")
     if "get_baseline_documents" not in called_tools:
-        await toolset.get_baseline_documents(canon_reg)
+        await active_registry.invoke("get_baseline_documents", {"reg_no": canon_reg}, source="copilot_backfill")
     if "search_official_letters" not in called_tools:
-        await toolset.search_official_letters(
-            canon_reg, toolset.moa_chinese_name or toolset.label_common_name
+        await active_registry.invoke(
+            "search_official_letters",
+            {
+                "reg_no": canon_reg,
+                "common_name": toolset.moa_chinese_name or toolset.label_common_name,
+            },
+            source="copilot_backfill",
         )
-    diff_payload = await toolset.run_compliance_diff(canon_reg)
+    diff_payload = await active_registry.invoke(
+        "run_compliance_diff",
+        {"reg_no": canon_reg},
+        source="copilot_backfill",
+    )
 
     # --- Phase 2: Constrained Decoding into ComplianceAuditReport ---
     crop_evidence = toolset.build_crop_usage_evidence() if hasattr(toolset, "build_crop_usage_evidence") else {}

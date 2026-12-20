@@ -128,3 +128,16 @@ Every compliance finding must carry exact spatial provenance (`[doc_id, page, bo
   * *Postpaid Monthly Invoicing:* Carrying uncollected Gemini token spend for unverified accounts risks runaway API bills; prepaid TWD packs + `402` cutoff bound liability cleanly.
   * *Collecting Raw Card Inputs in Frontend:* Hosted NewebPay MPG redirect keeps PCI-DSS scope out of the Angular/FastAPI stack.
   * *Whole-Worker Bypass under Zero Trust `Workers` Destination:* Would disable Cloudflare Access across the entire app; path-scoped **Public hostnames** restrict Bypass strictly to the two NewebPay callback paths.
+
+---
+
+## Decision 9 — Typed Tool Registry & Permission Sandbox (CL 1)
+
+* **Context:** Phase 1 of the Compliance Copilot previously duplicated tool schemas as hardcoded `google.genai.types.FunctionDeclaration` dicts in `copilot.py` and dispatched calls via an ad-hoc `if/elif` chain, leaving no reusable boundary for external protocols (MCP), strict unknown-argument rejection, or declarative tenant/permit/read-only enforcement.
+* **Chosen Architecture:**
+  * **Single Pydantic Schema Source of Truth (`backend/app/services/tool_registry.py`):** Each of the 4 deterministic/SQL tools (`lookup_moa_registry`, `get_baseline_documents`, `search_official_letters`, `run_compliance_diff`) uses a strict Pydantic v2 input model (`ConfigDict(extra="forbid", str_strip_whitespace=True)`) validated via `validate_reg_no`. `ToolRegistry.to_gemini_declarations()` generates Gemini declarations directly from those models (omitting `additionalProperties` which Gemini `types.Schema` rejects).
+  * **Server-Enforced `ToolSandboxPolicy`:** Binds `company_id` (validated via `validate_company_id`), optional `allowed_reg_nos` scope, `allowed_tools` allowlist, and `read_only=True` at registry construction time — never accepted as LLM-supplied tool arguments. Disallowed or write tools under `read_only=True` are both hidden from `list_specs()` and rejected with `ToolPermissionError` in `invoke()`.
+  * **Defense-in-Depth for `public_demo`:** When `company_id == "public_demo"`, `ToolSandboxPolicy` automatically restricts `allowed_reg_nos` to `{PUBLIC_DEMO_REG_NO}` (`農藥進99001`) and rejects any broader scope. `build_compliance_tool_registry` fails closed if `toolset.company_id != policy.company_id` and invokes methods dynamically on `toolset` so eval trackers continue to observe calls.
+* **Forfeited Alternatives:**
+  * *Hardcoded Gemini `FunctionDeclaration` Dicts + `if/elif` Dispatch:* Duplicates schemas between Gemini and MCP and drifts easily when fields or constraints change.
+  * *Passing `company_id` as an LLM Tool Argument:* Violates the trust boundary; tenant identity must stay pinned server-side by the sandbox policy.
