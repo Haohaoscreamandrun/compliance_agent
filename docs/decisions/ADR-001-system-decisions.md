@@ -141,3 +141,16 @@ Every compliance finding must carry exact spatial provenance (`[doc_id, page, bo
 * **Forfeited Alternatives:**
   * *Hardcoded Gemini `FunctionDeclaration` Dicts + `if/elif` Dispatch:* Duplicates schemas between Gemini and MCP and drifts easily when fields or constraints change.
   * *Passing `company_id` as an LLM Tool Argument:* Violates the trust boundary; tenant identity must stay pinned server-side by the sandbox policy.
+
+---
+
+## Decision 10 — Official MCP Server Wrapper over `ToolRegistry` (CL 2)
+
+* **Context:** To allow external MCP-compatible agent orchestrators, IDEs, and test harnesses to discover and invoke the 4 compliance tools safely without reimplementing validation or tenancy checks, the tools need a standard Model Context Protocol (MCP) interface.
+* **Chosen Architecture:**
+  * **Low-Level Official SDK Wrapper (`backend/app/mcp_server.py`):** Uses `mcp.server.lowlevel.Server` (`mcp>=1.25.0`, v2 `on_list_tools` / `on_call_tool` API) delegating every request dynamically to `ToolRegistry`. Tool schemas (preserving `additionalProperties: false`), `ToolAnnotations` (`readOnlyHint`, `destructiveHint=False`, `idempotentHint=True`, `openWorldHint` set `True` only on `lookup_moa_registry`), and fail-closed permission checks stay single-sourced in `ToolRegistry`.
+  * **Standalone `stdio` Transport (`python -m app.mcp_server`):** Accepts `--company-id` (or `MCP_COMPANY_ID`), `--allowed-reg-nos`, and `--allowed-tools` strictly from server-side CLI/env configuration; returns structured `{"error", "error_type"}` JSON with `is_error=True` on permission/schema rejections without leaking stack traces.
+  * **In-Process `ToolRegistry` Retained for FastAPI Copilot:** Internal Two-Phase Copilot calls keep executing `ToolRegistry.invoke()` in-process to avoid JSON-RPC loopback serialization overhead while sharing the exact same policy, schemas, and telemetry hooks.
+* **Forfeited Alternatives:**
+  * *Exposing an Unauthenticated Public `/mcp` HTTP Route on `*.workers.dev`:* Expands the public attack surface and risks leaking tenant data or exhausting MOA API quota without dedicated MCP OAuth/Access provisioning.
+  * *Duplicating Tool Functions with `@FastMCP.tool` Decorators:* Splits validation and permission logic away from `ToolRegistry`, increasing drift risk between Gemini function calling and MCP.
