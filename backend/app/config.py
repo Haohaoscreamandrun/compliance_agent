@@ -87,6 +87,12 @@ class Settings(BaseSettings):
     newebpay_hash_iv: str = Field(default="")
     newebpay_mpg_url: str = Field(default="https://ccore.newebpay.com/MPG/mpg_gateway")
 
+    # --- 6. OpenTelemetry Observability ---
+    otel_enabled: bool = Field(default=False)
+    otel_service_name: str = Field(default="compliance-agent-backend")
+    otel_exporter_otlp_endpoint: str = Field(default="")
+    otel_exporter_console: bool = Field(default=False)
+
     cors_allowed_origins: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["http://localhost:4200", "http://127.0.0.1:4200"]
     )

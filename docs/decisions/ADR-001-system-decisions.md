@@ -154,3 +154,18 @@ Every compliance finding must carry exact spatial provenance (`[doc_id, page, bo
 * **Forfeited Alternatives:**
   * *Exposing an Unauthenticated Public `/mcp` HTTP Route on `*.workers.dev`:* Expands the public attack surface and risks leaking tenant data or exhausting MOA API quota without dedicated MCP OAuth/Access provisioning.
   * *Duplicating Tool Functions with `@FastMCP.tool` Decorators:* Splits validation and permission logic away from `ToolRegistry`, increasing drift risk between Gemini function calling and MCP.
+
+---
+
+## Decision 11 — OpenTelemetry Per-Tool & Audit Tracing (CL 3)
+
+* **Context:** Diagnosing latency regressions, Phase 1 tool denials, backfill frequency, and token usage across both Two-Phase Copilot runs and MCP sessions requires structured distributed tracing without leaking confidential regulatory documents.
+* **Chosen Architecture:**
+  * **Single Instrumentation Point at `ToolRegistry.invoke()` (`backend/app/services/telemetry.py`, `tool_registry.py`):** Every tool call across Copilot Phase 1, Phase 1 backfill, and MCP emits a `tool.<name>` span with GenAI semantic attributes (`gen_ai.operation.name="execute_tool"`, `gen_ai.tool.name`), tenant/permit scope (`compliance.tenant.company_id`, `compliance.permit.reg_no`), `compliance.tool.invocation_source`, `compliance.tool.duration_ms`, and `compliance.tool.outcome`. Permission/schema failures mark `StatusCode.ERROR` and record the exception event.
+  * **Hierarchical Audit Spans (`backend/app/services/copilot.py`):** Wraps `run_compliance_audit` in parent span `compliance.audit` with child spans `compliance.audit.phase1_tools` and `compliance.audit.phase2_synthesis`, recording `gen_ai.response.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `compliance.audit.overall_status`, and `compliance.audit.finding_count`.
+  * **Privacy-Safe Low-Cardinality Attributes Only:** `extract_safe_tool_metrics` attaches only booleans and counts (e.g., `compliance.moa.found`, `compliance.docs.has_label`, `compliance.letters.count`, `compliance.diff.finding_count`) — never verbatim text, filenames, or factory names.
+  * **Opt-In OTLP/HTTP Exporter (`config.py`, `main.py`):** Tracing stays disabled (`None`) in dev/pytest unless `OTEL_ENABLED`, `OTEL_EXPORTER_OTLP_ENDPOINT`, or `OTEL_EXPORTER_CONSOLE` is configured. Uses `opentelemetry-exporter-otlp-proto-http` to avoid bundling heavy `grpcio` C++ binaries into the Cloudflare Container.
+* **Forfeited Alternatives:**
+  * *`opentelemetry-exporter-otlp-proto-grpc`:* Adds large native `grpcio` binaries and increases container image size/cold-start latency unnecessarily when OTLP/HTTP works with every major collector.
+  * *Vendor-Locked Tracing SDKs (LangSmith/Langfuse):* Couples core backend code to a third-party SaaS protocol instead of vendor-neutral OpenTelemetry.
+  * *Logging Raw Tool Arguments/Outputs in Spans:* Risks exporting confidential MSDSs, LoA certificates, or trade-secret formulations to external telemetry backends.

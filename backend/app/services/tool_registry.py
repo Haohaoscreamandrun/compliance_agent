@@ -3,16 +3,20 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
 from google.genai import types
+from opentelemetry import trace
+from opentelemetry.trace import Status, StatusCode
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from app.db.models import DEFAULT_COMPANY_ID, PUBLIC_DEMO_COMPANY_ID, PUBLIC_DEMO_REG_NO
 from app.services.cascade_diff import validate_reg_no
 from app.services.storage import validate_company_id
+from app.services.telemetry import extract_safe_tool_metrics, get_tracer
 from app.services.tools import CopilotToolset
 
 DEFAULT_ALLOWED_TOOLS: frozenset[str] = frozenset(
@@ -150,9 +154,16 @@ def _json_prop_to_gemini_schema(prop: dict[str, Any]) -> types.Schema:
 class ToolRegistry:
     """Single source of truth for tool discovery, schema validation, and permission enforcement."""
 
-    def __init__(self, *, policy: ToolSandboxPolicy, specs: Sequence[ToolSpec]) -> None:
+    def __init__(
+        self,
+        *,
+        policy: ToolSandboxPolicy,
+        specs: Sequence[ToolSpec],
+        tracer: trace.Tracer | None = None,
+    ) -> None:
         self.policy = policy
         self._specs: dict[str, ToolSpec] = {spec.name: spec for spec in specs}
+        self._tracer = tracer
 
     def _is_permitted(self, spec: ToolSpec) -> bool:
         if spec.name not in self.policy.allowed_tools:
@@ -198,36 +209,70 @@ class ToolRegistry:
         source: str = "direct",
     ) -> dict[str, Any]:
         """Validate policy, schema, and permit scope before dispatching a tool handler."""
-        spec = self._specs.get(name)
-        if spec is None or not self._is_permitted(spec):
-            raise ToolPermissionError(f"Unknown or disallowed tool: {name}")
+        tracer = self._tracer or get_tracer()
+        t0 = time.perf_counter()
+        with tracer.start_as_current_span(f"tool.{name}") as span:
+            span.set_attribute("gen_ai.operation.name", "execute_tool")
+            span.set_attribute("gen_ai.tool.name", name)
+            span.set_attribute("compliance.tenant.company_id", self.policy.company_id)
+            span.set_attribute("compliance.tool.invocation_source", source)
+            try:
+                spec = self._specs.get(name)
+                if spec is None or not self._is_permitted(spec):
+                    raise ToolPermissionError(f"Unknown or disallowed tool: {name}")
+                span.set_attribute("compliance.tool.access_mode", spec.access_mode)
 
-        if raw_args is None:
-            args_dict: dict[str, Any] = {}
-        elif isinstance(raw_args, dict):
-            args_dict = raw_args
-        else:
-            raise ToolSchemaError(f"Tool arguments for '{name}' must be an object.")
+                if raw_args is None:
+                    args_dict: dict[str, Any] = {}
+                elif isinstance(raw_args, dict):
+                    args_dict = raw_args
+                else:
+                    raise ToolSchemaError(f"Tool arguments for '{name}' must be an object.")
 
-        try:
-            validated = spec.input_model.model_validate(args_dict)
-        except ValidationError as exc:
-            raise ToolSchemaError(str(exc)) from exc
+                try:
+                    validated = spec.input_model.model_validate(args_dict)
+                except ValidationError as exc:
+                    raise ToolSchemaError(str(exc)) from exc
 
-        reg_no = getattr(validated, "reg_no", None)
-        if (
-            reg_no is not None
-            and self.policy.allowed_reg_nos is not None
-            and reg_no not in self.policy.allowed_reg_nos
-        ):
-            raise ToolPermissionError(f"Tool reg_no {reg_no!r} is outside sandbox scope.")
+                reg_no = getattr(validated, "reg_no", None)
+                if reg_no is not None:
+                    span.set_attribute("compliance.permit.reg_no", reg_no)
+                    if (
+                        self.policy.allowed_reg_nos is not None
+                        and reg_no not in self.policy.allowed_reg_nos
+                    ):
+                        raise ToolPermissionError(f"Tool reg_no {reg_no!r} is outside sandbox scope.")
 
-        return await spec.handler(validated)
+                result = await spec.handler(validated)
+                span.set_attribute("compliance.tool.outcome", "ok")
+                for key, val in extract_safe_tool_metrics(name, result).items():
+                    span.set_attribute(key, val)
+                return result
+            except ToolPermissionError as exc:
+                span.set_attribute("compliance.tool.outcome", "permission_denied")
+                span.record_exception(exc)
+                span.set_status(Status(StatusCode.ERROR, str(exc)))
+                raise
+            except ToolSchemaError as exc:
+                span.set_attribute("compliance.tool.outcome", "schema_error")
+                span.record_exception(exc)
+                span.set_status(Status(StatusCode.ERROR, str(exc)))
+                raise
+            except Exception as exc:
+                span.set_attribute("compliance.tool.outcome", "error")
+                span.record_exception(exc)
+                span.set_status(Status(StatusCode.ERROR, str(exc)))
+                raise
+            finally:
+                duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+                span.set_attribute("compliance.tool.duration_ms", duration_ms)
 
 
 def build_compliance_tool_registry(
     toolset: CopilotToolset,
     policy: ToolSandboxPolicy | None = None,
+    *,
+    tracer: trace.Tracer | None = None,
 ) -> ToolRegistry:
     """Register the 4 deterministic/SQL compliance tools against a tenant-scoped `CopilotToolset`."""
     toolset_company = validate_company_id(toolset.company_id)
@@ -288,4 +333,4 @@ def build_compliance_tool_registry(
             handler=_run_diff,
         ),
     )
-    return ToolRegistry(policy=effective_policy, specs=specs)
+    return ToolRegistry(policy=effective_policy, specs=specs, tracer=tracer)
