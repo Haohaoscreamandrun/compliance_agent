@@ -42,7 +42,11 @@ Tracks implemented security controls, trust boundaries, and operational requirem
 
 - **Secret Storage:** Runtime secrets (`DATABASE_URL`, `GEMINI_API_KEY`, R2 credentials) live in Cloudflare Worker **Variables and Secrets**; CI/CD uses only `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and `DATABASE_URL` in GitHub Secrets.
 - **Root npm Audit:** `npm audit --omit=dev` verified `0 vulnerabilities` (Task 11.1).
-- **Frontend npm Audit:** `npm audit --omit=dev` reported 7 advisories in `@angular/* <=19.2.25` (SSR hydration, `HttpTransferCache`, `formatDate`, i18n/two-way attribute binding — non-reachable in this CSR app without SSR/`HttpTransferCache`; fix requires breaking upgrade to Angular 22, deferred).
+- **Frontend npm Audit:** `npm audit --omit=dev` reported advisories in `@angular/* <=19.2.25` (SSR hydration, SSR router DoS `GHSA-ff3f-86qr-9cv3`/`GHSA-62vg-58rm-qff7`, `HttpTransferCache`, `formatDate`, i18n/two-way attribute binding — non-reachable in this CSR app without SSR/`HttpTransferCache`; fix requires breaking upgrade to Angular 22, deferred).
+- **Automated CI DevSecOps Gates (`.github/workflows/ci-cd.yml`, `.github/workflows/codeql.yml`, `.gitleaks.toml`):**
+  - **SAST:** `bandit -c pyproject.toml -r app -ll -ii` (Medium/High severity + confidence) and GitHub **CodeQL** (`python`, `javascript-typescript`).
+  - **SCA:** `pip-audit --desc` for Python dependencies, `npm audit --omit=dev --audit-level=high` for the root Worker package, and a strict GHSA-allowlisted `npm audit --omit=dev --json` check for the frontend (fails on any `critical` advisory or any `high` advisory outside the 11 triaged Angular 19 CSR-non-reachable GHSAs above).
+  - **Secret Scanning:** Pinned MIT **Gitleaks** CLI (`v8.30.1`, SHA-256 checksum verified) running `gitleaks git --redact --verbose --config .gitleaks.toml` with a single narrow allowlist for the synthetic AES test key in `backend/tests/test_billing.py`. Production `deploy` depends on `security-scan`.
 
 ---
 

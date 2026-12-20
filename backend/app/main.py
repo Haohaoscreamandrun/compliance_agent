@@ -20,6 +20,7 @@ from app.api.routes_registry import router as registry_router
 from app.config import Settings
 from app.db.session import build_async_engine, build_session_factory, init_db_schema
 from app.services.genai_client import build_genai_client
+from app.services.telemetry import configure_telemetry
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(name)s: %(message)s")
 log = logging.getLogger(__name__)
@@ -36,6 +37,8 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.settings = resolved_settings
+        telemetry_provider = configure_telemetry(resolved_settings)
+        app.state.telemetry_provider = telemetry_provider
         engine = None
         try:
             if init_db:
@@ -61,6 +64,8 @@ def create_app(
         finally:
             if engine is not None:
                 await engine.dispose()
+            if telemetry_provider is not None:
+                telemetry_provider.shutdown()
 
     application = FastAPI(
         title="Taiwan Agrochemical Label Compliance Agent",

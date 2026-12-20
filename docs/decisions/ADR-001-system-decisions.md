@@ -128,3 +128,59 @@ Every compliance finding must carry exact spatial provenance (`[doc_id, page, bo
   * *Postpaid Monthly Invoicing:* Carrying uncollected Gemini token spend for unverified accounts risks runaway API bills; prepaid TWD packs + `402` cutoff bound liability cleanly.
   * *Collecting Raw Card Inputs in Frontend:* Hosted NewebPay MPG redirect keeps PCI-DSS scope out of the Angular/FastAPI stack.
   * *Whole-Worker Bypass under Zero Trust `Workers` Destination:* Would disable Cloudflare Access across the entire app; path-scoped **Public hostnames** restrict Bypass strictly to the two NewebPay callback paths.
+
+---
+
+## Decision 9 — Typed Tool Registry & Permission Sandbox (CL 1)
+
+* **Context:** Phase 1 of the Compliance Copilot previously duplicated tool schemas as hardcoded `google.genai.types.FunctionDeclaration` dicts in `copilot.py` and dispatched calls via an ad-hoc `if/elif` chain, leaving no reusable boundary for external protocols (MCP), strict unknown-argument rejection, or declarative tenant/permit/read-only enforcement.
+* **Chosen Architecture:**
+  * **Single Pydantic Schema Source of Truth (`backend/app/services/tool_registry.py`):** Each of the 4 deterministic/SQL tools (`lookup_moa_registry`, `get_baseline_documents`, `search_official_letters`, `run_compliance_diff`) uses a strict Pydantic v2 input model (`ConfigDict(extra="forbid", str_strip_whitespace=True)`) validated via `validate_reg_no`. `ToolRegistry.to_gemini_declarations()` generates Gemini declarations directly from those models (omitting `additionalProperties` which Gemini `types.Schema` rejects).
+  * **Server-Enforced `ToolSandboxPolicy`:** Binds `company_id` (validated via `validate_company_id`), optional `allowed_reg_nos` scope, `allowed_tools` allowlist, and `read_only=True` at registry construction time — never accepted as LLM-supplied tool arguments. Disallowed or write tools under `read_only=True` are both hidden from `list_specs()` and rejected with `ToolPermissionError` in `invoke()`.
+  * **Defense-in-Depth for `public_demo`:** When `company_id == "public_demo"`, `ToolSandboxPolicy` automatically restricts `allowed_reg_nos` to `{PUBLIC_DEMO_REG_NO}` (`農藥進99001`) and rejects any broader scope. `build_compliance_tool_registry` fails closed if `toolset.company_id != policy.company_id` and invokes methods dynamically on `toolset` so eval trackers continue to observe calls.
+* **Forfeited Alternatives:**
+  * *Hardcoded Gemini `FunctionDeclaration` Dicts + `if/elif` Dispatch:* Duplicates schemas between Gemini and MCP and drifts easily when fields or constraints change.
+  * *Passing `company_id` as an LLM Tool Argument:* Violates the trust boundary; tenant identity must stay pinned server-side by the sandbox policy.
+
+---
+
+## Decision 10 — Official MCP Server Wrapper over `ToolRegistry` (CL 2)
+
+* **Context:** To allow external MCP-compatible agent orchestrators, IDEs, and test harnesses to discover and invoke the 4 compliance tools safely without reimplementing validation or tenancy checks, the tools need a standard Model Context Protocol (MCP) interface.
+* **Chosen Architecture:**
+  * **Low-Level Official SDK Wrapper (`backend/app/mcp_server.py`):** Uses `mcp.server.lowlevel.Server` (`mcp>=1.25.0`, v2 `on_list_tools` / `on_call_tool` API) delegating every request dynamically to `ToolRegistry`. Tool schemas (preserving `additionalProperties: false`), `ToolAnnotations` (`readOnlyHint`, `destructiveHint=False`, `idempotentHint=True`, `openWorldHint` set `True` only on `lookup_moa_registry`), and fail-closed permission checks stay single-sourced in `ToolRegistry`.
+  * **Standalone `stdio` Transport (`python -m app.mcp_server`):** Accepts `--company-id` (or `MCP_COMPANY_ID`), `--allowed-reg-nos`, and `--allowed-tools` strictly from server-side CLI/env configuration; returns structured `{"error", "error_type"}` JSON with `is_error=True` on permission/schema rejections without leaking stack traces.
+  * **In-Process `ToolRegistry` Retained for FastAPI Copilot:** Internal Two-Phase Copilot calls keep executing `ToolRegistry.invoke()` in-process to avoid JSON-RPC loopback serialization overhead while sharing the exact same policy, schemas, and telemetry hooks.
+* **Forfeited Alternatives:**
+  * *Exposing an Unauthenticated Public `/mcp` HTTP Route on `*.workers.dev`:* Expands the public attack surface and risks leaking tenant data or exhausting MOA API quota without dedicated MCP OAuth/Access provisioning.
+  * *Duplicating Tool Functions with `@FastMCP.tool` Decorators:* Splits validation and permission logic away from `ToolRegistry`, increasing drift risk between Gemini function calling and MCP.
+
+---
+
+## Decision 11 — OpenTelemetry Per-Tool & Audit Tracing (CL 3)
+
+* **Context:** Diagnosing latency regressions, Phase 1 tool denials, backfill frequency, and token usage across both Two-Phase Copilot runs and MCP sessions requires structured distributed tracing without leaking confidential regulatory documents.
+* **Chosen Architecture:**
+  * **Single Instrumentation Point at `ToolRegistry.invoke()` (`backend/app/services/telemetry.py`, `tool_registry.py`):** Every tool call across Copilot Phase 1, Phase 1 backfill, and MCP emits a `tool.<name>` span with GenAI semantic attributes (`gen_ai.operation.name="execute_tool"`, `gen_ai.tool.name`), tenant/permit scope (`compliance.tenant.company_id`, `compliance.permit.reg_no`), `compliance.tool.invocation_source`, `compliance.tool.duration_ms`, and `compliance.tool.outcome`. Permission/schema failures mark `StatusCode.ERROR` and record the exception event.
+  * **Hierarchical Audit Spans (`backend/app/services/copilot.py`):** Wraps `run_compliance_audit` in parent span `compliance.audit` with child spans `compliance.audit.phase1_tools` and `compliance.audit.phase2_synthesis`, recording `gen_ai.response.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `compliance.audit.overall_status`, and `compliance.audit.finding_count`.
+  * **Privacy-Safe Low-Cardinality Attributes Only:** `extract_safe_tool_metrics` attaches only booleans and counts (e.g., `compliance.moa.found`, `compliance.docs.has_label`, `compliance.letters.count`, `compliance.diff.finding_count`) — never verbatim text, filenames, or factory names.
+  * **Opt-In OTLP/HTTP Exporter (`config.py`, `main.py`):** Tracing stays disabled (`None`) in dev/pytest unless `OTEL_ENABLED`, `OTEL_EXPORTER_OTLP_ENDPOINT`, or `OTEL_EXPORTER_CONSOLE` is configured. Uses `opentelemetry-exporter-otlp-proto-http` to avoid bundling heavy `grpcio` C++ binaries into the Cloudflare Container.
+* **Forfeited Alternatives:**
+  * *`opentelemetry-exporter-otlp-proto-grpc`:* Adds large native `grpcio` binaries and increases container image size/cold-start latency unnecessarily when OTLP/HTTP works with every major collector.
+  * *Vendor-Locked Tracing SDKs (LangSmith/Langfuse):* Couples core backend code to a third-party SaaS protocol instead of vendor-neutral OpenTelemetry.
+  * *Logging Raw Tool Arguments/Outputs in Spans:* Risks exporting confidential MSDSs, LoA certificates, or trade-secret formulations to external telemetry backends.
+
+---
+
+## Decision 12 — CI DevSecOps Pipeline: SAST, SCA & Secret Scanning (CL 4)
+
+* **Context:** This public repository ships Python/FastAPI, TypeScript/Cloudflare Workers, and Angular 19 code handling confidential regulatory PDFs and live API keys. Security checks must run automatically on every PR/push and block production `deploy`.
+* **Chosen Architecture:**
+  * **SAST (`.github/workflows/ci-cd.yml`, `.github/workflows/codeql.yml`):** Runs `bandit -c pyproject.toml -r app -ll -ii` (Medium/High severity and confidence, excluding `tests/`) for fast PR feedback, paired with GitHub **CodeQL** (`python`, `javascript-typescript`) on PR/push and weekly cron for deeper cross-file data-flow analysis.
+  * **SCA (`pip-audit` + `npm audit`):** Runs `pip-audit --desc` for Python packages, `npm audit --omit=dev --audit-level=high` for root Worker deps, and a strict JSON-parsing Node gate for `frontend/` that fails on any `critical` advisory or any `high` advisory outside the 11 explicitly triaged Angular 19 CSR-non-reachable GHSAs (including the two `@angular/router` SSR-only DoS advisories) listed in `docs/security/SECURITY.md`.
+  * **Secret Scanning (`.gitleaks.toml` + pinned MIT Gitleaks CLI):** Downloads Gitleaks `v8.30.1` directly from GitHub Releases, verifies its SHA-256 checksum against `gitleaks_8.30.1_checksums.txt`, and scans full git history (`fetch-depth: 0`) with `--redact`. `.gitleaks.toml` allowlists only the synthetic 32-char AES key in `backend/tests/test_billing.py`.
+  * **Strict Deploy Gate:** Adds `security-scan` to `deploy.needs` so production Cloudflare deployments cannot proceed if SAST, SCA, or Secret Scanning fails.
+* **Forfeited Alternatives:**
+  * *`gitleaks/gitleaks-action`:* Requires a paid commercial license on GitHub Organization repos; downloading the pinned MIT-licensed binary with checksum verification avoids license lock-in and supply-chain drift.
+  * *Blanket `npm audit || true`:* Silently hides new Critical/High supply-chain vulnerabilities; an explicit GHSA allowlist blocks everything unexpected while documenting deferred Angular 19 major-upgrade debt.
+  * *Commercial Paid SAST Suites:* Unnecessary overhead when Bandit + CodeQL + `pip-audit` + `npm audit` + Gitleaks cover all repository languages natively in GitHub Actions.
