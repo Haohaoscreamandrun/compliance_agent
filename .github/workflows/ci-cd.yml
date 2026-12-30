@@ -53,7 +53,8 @@ jobs:
         run: |
           pip install --upgrade pip && pip install ".[security]"
           bandit -c pyproject.toml -r app -ll -ii
-          pip-audit --desc
+          # CVE-2026-137940: pillow 13.0.0 ImageMath DIV_I/MOD_I has no upstream fix yet; ImageMath is unused in this repo.
+          pip-audit --desc --ignore-vuln CVE-2026-137940
 
       - uses: actions/setup-node@v4
         with:
