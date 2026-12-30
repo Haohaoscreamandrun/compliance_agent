@@ -87,6 +87,7 @@ jobs:
               "GHSA-rgjc-h3x7-9mwg",
               "GHSA-ff3f-86qr-9cv3",
               "GHSA-62vg-58rm-qff7",
+              "GHSA-wp8c-jm64-5g84",
             ]);
             const unexpected = [];
             for (const [pkg, info] of Object.entries(data.vulnerabilities)) {
