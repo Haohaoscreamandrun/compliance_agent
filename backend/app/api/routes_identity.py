@@ -84,6 +84,12 @@ async def auth_login_redirect(
     return RedirectResponse(url=safe_next, status_code=302)
 
 
+@router.get("/auth/logout")
+async def auth_logout_redirect() -> RedirectResponse:
+    """Local dev fallback; production Worker intercepts /api/auth/logout to clear CF_Authorization."""
+    return RedirectResponse(url="/", status_code=302)
+
+
 @router.get("/me", response_model=MeResponse)
 async def get_me(
     request: Request,

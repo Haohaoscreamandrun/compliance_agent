@@ -51,6 +51,10 @@ export class ComplianceApiService {
     return `${this.baseUrl}/auth/login?next=${encodeURIComponent(safeNext)}`;
   }
 
+  getAuthLogoutUrl(): string {
+    return `${this.baseUrl}/auth/logout`;
+  }
+
   async probeAuthRedirect(url: string): Promise<boolean> {
     if (typeof fetch === 'undefined') return false;
     try {

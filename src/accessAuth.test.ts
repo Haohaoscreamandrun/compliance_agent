@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  buildLogoutRedirectUrl,
   checkGeminiRateLimit,
   clearJwksCacheForTests,
   extractCloudflareAccessJwt,
@@ -283,4 +284,18 @@ test('isSameOriginWrite blocks cross-site/cross-origin writes and allows same-or
     ),
     false,
   );
+});
+
+test('buildLogoutRedirectUrl builds Cloudflare Access logout URL safely', () => {
+  const url = new URL('https://compliance-agent.j842671395.workers.dev/api/auth/logout');
+  assert.equal(
+    buildLogoutRedirectUrl(url, 'throbbing-hill-5927.cloudflareaccess.com'),
+    'https://throbbing-hill-5927.cloudflareaccess.com/cdn-cgi/access/logout?returnTo=https%3A%2F%2Fcompliance-agent.j842671395.workers.dev%2F',
+  );
+  assert.equal(
+    buildLogoutRedirectUrl(url, 'https://throbbing-hill-5927.cloudflareaccess.com/'),
+    'https://throbbing-hill-5927.cloudflareaccess.com/cdn-cgi/access/logout?returnTo=https%3A%2F%2Fcompliance-agent.j842671395.workers.dev%2F',
+  );
+  assert.equal(buildLogoutRedirectUrl(url, ''), '/');
+  assert.equal(buildLogoutRedirectUrl(url, 'evil.com/bad?x=1'), '/');
 });

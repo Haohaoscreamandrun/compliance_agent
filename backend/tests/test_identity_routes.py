@@ -141,3 +141,7 @@ async def test_auth_login_redirect_safety(tmp_path: Path) -> None:
         r_backslash = await client.get("/api/auth/login?next=/%5Cevil.example/phish")
         assert r_backslash.status_code == 302
         assert r_backslash.headers["location"] == "/"
+
+        r_logout = await client.get("/api/auth/logout")
+        assert r_logout.status_code == 302
+        assert r_logout.headers["location"] == "/"

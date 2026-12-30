@@ -92,14 +92,19 @@
         <button mat-stroked-button type="button" (click)="reauthenticateSession()">
           登入
         </button>
-      } @else if (!userInfo.company_id) {
-        <button
-          mat-stroked-button
-          type="button"
-          [disabled]="!!userInfo.pending_request"
-          (click)="openJoinCompanyDialog()"
-        >
-          {{ userInfo.pending_request ? '申請審核中' : '申請加入公司' }}
+      } @else {
+        @if (!userInfo.company_id) {
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="!!userInfo.pending_request"
+            (click)="openJoinCompanyDialog()"
+          >
+            {{ userInfo.pending_request ? '申請審核中' : '申請加入公司' }}
+          </button>
+        }
+        <button mat-stroked-button type="button" (click)="logoutSession()">
+          登出
         </button>
       }
     }

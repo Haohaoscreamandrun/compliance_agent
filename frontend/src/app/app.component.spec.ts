@@ -328,12 +328,35 @@ describe('AppComponent', () => {
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('登入');
+    expect(text).not.toContain('登出');
     expect(text).not.toContain('申請加入公司');
 
     const demoBtn = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
     ).find((b) => b.textContent?.includes('試用範例')) as HTMLButtonElement | undefined;
     expect(demoBtn?.disabled).toBeFalse();
+  });
+
+  it('shows Logout button and hides Sign In button when authenticated', () => {
+    fixture.detectChanges();
+    httpMock.expectOne('/api/me').flush({
+      authenticated: true,
+      email: 'visitor@example.com',
+      company_id: null,
+      company_name: null,
+      role: null,
+      pending_request: null,
+    });
+    httpMock.expectOne('/api/documents?limit=50').flush([]);
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('登出');
+    expect(text).toContain('申請加入公司');
+    const loginBtn = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+    ).find((b) => b.textContent?.trim() === '登入');
+    expect(loginBtn).toBeUndefined();
   });
 
   it('allows default admin to switch into public_demo workspace with header and warning banner', () => {
