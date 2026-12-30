@@ -90,6 +90,44 @@ async function getVerificationKey(
   return keysByKid.get(kid) ?? null;
 }
 
+export function extractCloudflareAccessJwt(
+  request: Request,
+): { token: string; source: 'header' | 'cookie' } | null {
+  const headerToken = request.headers.get('cf-access-jwt-assertion')?.trim();
+  if (headerToken) {
+    return { token: headerToken, source: 'header' };
+  }
+  const cookieHeader = request.headers.get('cookie');
+  if (!cookieHeader) {
+    return null;
+  }
+  for (const segment of cookieHeader.split(';')) {
+    const trimmed = segment.trim();
+    if (!trimmed) continue;
+    const eqIdx = trimmed.indexOf('=');
+    if (eqIdx === -1) continue;
+    const name = trimmed.slice(0, eqIdx).trim();
+    if (name !== 'CF_Authorization') continue;
+    const value = trimmed.slice(eqIdx + 1).trim();
+    if (value) {
+      return { token: value, source: 'cookie' };
+    }
+  }
+  return null;
+}
+
+export function isSameOriginWrite(request: Request, url: URL): boolean {
+  const secFetchSite = request.headers.get('sec-fetch-site')?.trim().toLowerCase();
+  if (secFetchSite === 'cross-site') {
+    return false;
+  }
+  const origin = request.headers.get('origin')?.trim();
+  if (origin && origin !== url.origin) {
+    return false;
+  }
+  return true;
+}
+
 export async function verifyCloudflareAccessJwt(
   token: string,
   teamDomain: string,
@@ -130,8 +168,11 @@ export async function verifyCloudflareAccessJwt(
     return null;
   }
 
-  const audExpected = expectedAud?.trim();
-  if (!audExpected) {
+  const expectedAuds = (expectedAud ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (expectedAuds.length === 0) {
     return null;
   }
   const audList = Array.isArray(payload.aud)
@@ -139,7 +180,7 @@ export async function verifyCloudflareAccessJwt(
     : typeof payload.aud === 'string'
       ? [payload.aud]
       : [];
-  if (!audList.includes(audExpected)) {
+  if (!audList.some((aud) => typeof aud === 'string' && expectedAuds.includes(aud))) {
     return null;
   }
 

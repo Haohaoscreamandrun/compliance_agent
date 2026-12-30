@@ -184,3 +184,16 @@ Every compliance finding must carry exact spatial provenance (`[doc_id, page, bo
   * *`gitleaks/gitleaks-action`:* Requires a paid commercial license on GitHub Organization repos; downloading the pinned MIT-licensed binary with checksum verification avoids license lock-in and supply-chain drift.
   * *Blanket `npm audit || true`:* Silently hides new Critical/High supply-chain vulnerabilities; an explicit GHSA allowlist blocks everything unexpected while documenting deferred Angular 19 major-upgrade debt.
   * *Commercial Paid SAST Suites:* Unnecessary overhead when Bandit + CodeQL + `pip-audit` + `npm audit` + Gitleaks cover all repository languages natively in GitHub Actions.
+
+---
+
+## Decision 13 — Public Read-Only Demo Bypass + Path-Scoped Anyone OTP Login (2026-12-30)
+
+* **Context:** External interviewers (Deledao) visiting `https://compliance-agent.j842671395.workers.dev/` were blocked at the **Sign in with Cloudflare** screen because the whole-Worker Access app enforced an `Allow Owner` policy. The backend and frontend already isolate private tenant data via `company_users` allowlisting, `403` unassigned-user checks, and read-only `public_demo` (`農藥進99001`).
+* **Chosen Architecture:**
+  * **Zero-Login Public Demo at Root:** Update the root Cloudflare Access application from `Allow Owner` to `Bypass (Everyone)` so unauthenticated visitors immediately land on the live Angular workspace and can inspect `農藥進99001` (`試用範例` → `載入基準文件` → `執行合規審查`, read-only cached report).
+  * **Path-Scoped Anyone OTP Login (`/api/auth/login`):** Add a Self-hosted Public hostname Access app matching `compliance-agent.j842671395.workers.dev/api/auth/login` with policy `Allow → Everyone` (One-Time PIN). Surface a `登入` button in the Angular toolbar whenever `/api/me` reports `authenticated: false`, navigating top-level to `/api/auth/login?next=...`.
+  * **Cookie RS256 Verification, Multi-AUD & CSRF Guard (`src/accessAuth.ts`, `src/worker.ts`):** Because Bypass routes do not inject `Cf-Access-Jwt-Assertion`, `resolveVerifiedIdentity` falls back to parsing and cryptographically verifying the `CF_Authorization` cookie (`RS256` JWKS + `iss` + `exp` + `nbf` + comma-separated `CF_ACCESS_AUD` tags). Add `isSameOriginWrite` (rejects `Sec-Fetch-Site: cross-site` or mismatched `Origin` with `403`) to prevent CSRF on cookie-authenticated writes.
+* **Forfeited Alternatives:**
+  * *Whole-App `Allow Everyone (One-Time PIN)` Wall:* Still forces interviewers through an email OTP login before seeing a single screenshot of the live demo.
+  * *Shared Static Demo Password:* Creates credential-sharing hygiene risk and does not map to per-email `company_users` / `usage_ledger` isolation.

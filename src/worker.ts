@@ -1,7 +1,9 @@
 import { Container } from '@cloudflare/containers';
 import {
   checkGeminiRateLimit,
+  extractCloudflareAccessJwt,
   isGeminiPostRoute,
+  isSameOriginWrite,
   prepareContainerRequest,
   VerifiedAccessIdentity,
   verifyCloudflareAccessJwt,
@@ -91,12 +93,12 @@ async function resolveVerifiedIdentity(
   if (env.REQUIRE_CF_ACCESS !== 'true') {
     return null;
   }
-  const jwt = request.headers.get('cf-access-jwt-assertion')?.trim();
+  const extracted = extractCloudflareAccessJwt(request);
   const teamDomain = env.CF_ACCESS_TEAM_DOMAIN?.trim();
-  if (!jwt || !teamDomain) {
+  if (!extracted || !teamDomain) {
     return null;
   }
-  return verifyCloudflareAccessJwt(jwt, teamDomain, env.CF_ACCESS_AUD);
+  return verifyCloudflareAccessJwt(extracted.token, teamDomain, env.CF_ACCESS_AUD);
 }
 
 const PUBLIC_WEBHOOK_PATHS = new Set([
@@ -147,6 +149,18 @@ export default {
     if (url.pathname.startsWith('/api/')) {
       const isPublicWebhook = method === 'POST' && PUBLIC_WEBHOOK_PATHS.has(url.pathname);
       const verifiedIdentity = isPublicWebhook ? null : await resolveVerifiedIdentity(request, env);
+      if (
+        !isPublicWebhook &&
+        !SAFE_READ_METHODS.has(method) &&
+        !isSameOriginWrite(request, url)
+      ) {
+        return withSecurityHeaders(
+          Response.json(
+            { detail: 'Cross-origin write requests are forbidden.' },
+            { status: 403 },
+          ),
+        );
+      }
       if (
         !isPublicWebhook &&
         !SAFE_READ_METHODS.has(method) &&

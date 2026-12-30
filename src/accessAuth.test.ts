@@ -4,7 +4,9 @@ import test from 'node:test';
 import {
   checkGeminiRateLimit,
   clearJwksCacheForTests,
+  extractCloudflareAccessJwt,
   isGeminiPostRoute,
+  isSameOriginWrite,
   prepareContainerRequest,
   verifyCloudflareAccessJwt,
 } from './accessAuth.ts';
@@ -182,4 +184,103 @@ test('checkGeminiRateLimit keys by verified email and blocks when limiter reject
   assert.equal(await checkGeminiRateLimit(req, blockingLimiter, { email: 'alice@example.com' }), false);
   assert.equal(await checkGeminiRateLimit(req, allowingLimiter, null), true);
   assert.deepEqual(seenKeys, ['alice@example.com', 'alice@example.com', 'ip:203.0.113.5']);
+});
+
+test('extractCloudflareAccessJwt prefers header over cookie and extracts CF_Authorization', () => {
+  const both = new Request('https://example.com/api/me', {
+    headers: {
+      'cf-access-jwt-assertion': 'hdr.jwt.val',
+      cookie: 'other=1; CF_Authorization=ck.jwt.val; foo=bar',
+    },
+  });
+  assert.deepEqual(extractCloudflareAccessJwt(both), { token: 'hdr.jwt.val', source: 'header' });
+
+  const cookieOnly = new Request('https://example.com/api/me', {
+    headers: {
+      cookie: 'other=1; CF_Authorization=ck.jwt.val==; foo=bar',
+    },
+  });
+  assert.deepEqual(extractCloudflareAccessJwt(cookieOnly), {
+    token: 'ck.jwt.val==',
+    source: 'cookie',
+  });
+
+  const none = new Request('https://example.com/api/me', {
+    headers: { cookie: 'other=1; CF_Authorization=  ; NOT_CF_Authorization=abc' },
+  });
+  assert.equal(extractCloudflareAccessJwt(none), null);
+});
+
+test('verifyCloudflareAccessJwt supports comma-separated expectedAud tags', async () => {
+  clearJwksCacheForTests();
+  const now = Math.floor(Date.now() / 1000);
+  const { token, jwk } = await createSignedJwt(
+    {
+      email: 'visitor@example.com',
+      iss: 'https://myteam.cloudflareaccess.com',
+      aud: ['login-app-aud'],
+      exp: now + 300,
+    },
+    'k-multi-aud',
+  );
+  const mockFetch: typeof fetch = async () =>
+    new Response(JSON.stringify({ keys: [jwk] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+
+  const ok = await verifyCloudflareAccessJwt(
+    token,
+    'myteam.cloudflareaccess.com',
+    'legacy-app-aud, login-app-aud ',
+    mockFetch,
+  );
+  assert.equal(ok?.email, 'visitor@example.com');
+
+  const miss = await verifyCloudflareAccessJwt(
+    token,
+    'myteam.cloudflareaccess.com',
+    'legacy-app-aud, other-aud',
+    mockFetch,
+  );
+  assert.equal(miss, null);
+});
+
+test('isSameOriginWrite blocks cross-site/cross-origin writes and allows same-origin or non-browser', () => {
+  const url = new URL('https://compliance-agent.example.workers.dev/api/documents/upload');
+
+  assert.equal(
+    isSameOriginWrite(
+      new Request(url, {
+        method: 'POST',
+        headers: {
+          origin: 'https://compliance-agent.example.workers.dev',
+          'sec-fetch-site': 'same-origin',
+        },
+      }),
+      url,
+    ),
+    true,
+  );
+  assert.equal(isSameOriginWrite(new Request(url, { method: 'POST' }), url), true);
+  assert.equal(
+    isSameOriginWrite(
+      new Request(url, {
+        method: 'POST',
+        headers: { origin: 'https://evil.example.com' },
+      }),
+      url,
+    ),
+    false,
+  );
+  assert.equal(
+    isSameOriginWrite(
+      new Request(url, {
+        method: 'POST',
+        headers: { 'sec-fetch-site': 'cross-site' },
+      }),
+      url,
+    ),
+    false,
+  );
 });
