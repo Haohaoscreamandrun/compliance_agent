@@ -6,10 +6,12 @@ Tracks implemented security controls, trust boundaries, and operational requirem
 
 ## 1. Edge Authentication & Header Trust Boundary (`src/accessAuth.ts`, `src/worker.ts`)
 
-- **Cloudflare Access RS256 JWT Verification (`verifyCloudflareAccessJwt`):**
-  - Verifies `Cf-Access-Jwt-Assertion` via WebCrypto (`RSASSA-PKCS1-v1_5` / `SHA-256`) against `https://<CF_ACCESS_TEAM_DOMAIN>/cdn-cgi/access/certs`.
-  - Validates `alg === "RS256"`, `kid`, `exp`, `nbf`, mandatory `aud` (`CF_ACCESS_AUD`), `iss` (`https://<CF_ACCESS_TEAM_DOMAIN>`), and non-empty `email`.
+- **Cloudflare Access RS256 JWT Verification (`extractCloudflareAccessJwt`, `verifyCloudflareAccessJwt`):**
+  - Verifies `Cf-Access-Jwt-Assertion` header (preferred) or `CF_Authorization` cookie (fallback for Bypass routes after `/api/auth/login`) via WebCrypto (`RSASSA-PKCS1-v1_5` / `SHA-256`) against `https://<CF_ACCESS_TEAM_DOMAIN>/cdn-cgi/access/certs`.
+  - Validates `alg === "RS256"`, `kid`, `exp`, `nbf`, mandatory `aud` (supports comma-separated `CF_ACCESS_AUD` tags), `iss` (`https://<CF_ACCESS_TEAM_DOMAIN>`), and non-empty `email`.
   - **DoS mitigation:** Caches JWKS for 5 minutes with a 30-second minimum refresh cooldown (`JWKS_MIN_REFRESH_INTERVAL_MS`) so unknown `kid` floods cannot amplify outbound fetches.
+- **Anti-CSRF Write Guard (`isSameOriginWrite`):**
+  - Rejects non-webhook state-changing `/api/*` requests with `403` when `Sec-Fetch-Site: cross-site` or `Origin` does not match `url.origin`, protecting cookie-authenticated writes.
 - **Anti-Spoofing Header Sanitization (`prepareContainerRequest`):**
   - Always strips any client-supplied `X-Auth-User-Email` header before forwarding `/api/*` requests to `ComplianceBackend`, injecting `X-Auth-User-Email` **only** when JWT verification succeeds.
 - **Fail-Closed Write Gate (`isAuthorizedWrite`):**

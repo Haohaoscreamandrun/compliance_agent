@@ -88,7 +88,11 @@
       </button>
     }
     @if (me(); as userInfo) {
-      @if (userInfo.authenticated && !userInfo.company_id) {
+      @if (!userInfo.authenticated) {
+        <button mat-stroked-button type="button" (click)="reauthenticateSession()">
+          登入
+        </button>
+      } @else if (!userInfo.company_id) {
         <button
           mat-stroked-button
           type="button"

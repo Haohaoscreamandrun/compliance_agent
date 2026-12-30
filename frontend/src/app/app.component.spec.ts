@@ -313,6 +313,29 @@ describe('AppComponent', () => {
     expect(component.auditReport()?.reg_no).toBe('農藥進99001');
   });
 
+  it('shows Sign In button and keeps public demo usable when unauthenticated', () => {
+    fixture.detectChanges();
+    httpMock.expectOne('/api/me').flush({
+      authenticated: false,
+      email: null,
+      company_id: null,
+      company_name: null,
+      role: null,
+      pending_request: null,
+    });
+    httpMock.expectOne('/api/documents?limit=50').flush([]);
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('登入');
+    expect(text).not.toContain('申請加入公司');
+
+    const demoBtn = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+    ).find((b) => b.textContent?.includes('試用範例')) as HTMLButtonElement | undefined;
+    expect(demoBtn?.disabled).toBeFalse();
+  });
+
   it('allows default admin to switch into public_demo workspace with header and warning banner', () => {
     fixture.detectChanges();
     httpMock.expectOne('/api/me').flush({
