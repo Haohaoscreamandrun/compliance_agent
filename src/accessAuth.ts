@@ -116,6 +116,14 @@ export function extractCloudflareAccessJwt(
   return null;
 }
 
+export function buildLogoutRedirectUrl(url: URL, teamDomain?: string): string {
+  const teamOrigin = normalizeTeamOrigin(teamDomain ?? '');
+  if (!teamOrigin) {
+    return '/';
+  }
+  return `${teamOrigin}/cdn-cgi/access/logout?returnTo=${encodeURIComponent(`${url.origin}/`)}`;
+}
+
 export function isSameOriginWrite(request: Request, url: URL): boolean {
   const secFetchSite = request.headers.get('sec-fetch-site')?.trim().toLowerCase();
   if (secFetchSite === 'cross-site') {

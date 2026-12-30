@@ -200,6 +200,15 @@ export class AppComponent implements OnInit {
     window.location.assign(this.api.getAuthLoginUrl());
   }
 
+  logoutSession(): void {
+    if (typeof window === 'undefined') return;
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem('compliance_reauth_attempted');
+    }
+    this.api.setWorkspaceCompanyId('default');
+    window.location.assign(this.api.getAuthLogoutUrl());
+  }
+
   private registerSessionFreshnessCheck(): void {
     if (typeof document === 'undefined' || typeof window === 'undefined') return;
     const onReturnToPage = () => {

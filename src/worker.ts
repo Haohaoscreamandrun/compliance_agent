@@ -1,5 +1,6 @@
 import { Container } from '@cloudflare/containers';
 import {
+  buildLogoutRedirectUrl,
   checkGeminiRateLimit,
   extractCloudflareAccessJwt,
   isGeminiPostRoute,
@@ -147,6 +148,24 @@ export default {
     const method = request.method.toUpperCase();
 
     if (url.pathname.startsWith('/api/')) {
+      if (method === 'GET' && url.pathname === '/api/auth/logout') {
+        const location =
+          env.REQUIRE_CF_ACCESS === 'true'
+            ? buildLogoutRedirectUrl(url, env.CF_ACCESS_TEAM_DOMAIN)
+            : '/';
+        return withSecurityHeaders(
+          new Response(null, {
+            status: 302,
+            headers: {
+              Location: location,
+              'Set-Cookie':
+                'CF_Authorization=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax',
+              'Cache-Control': 'no-store',
+            },
+          }),
+        );
+      }
+
       const isPublicWebhook = method === 'POST' && PUBLIC_WEBHOOK_PATHS.has(url.pathname);
       const verifiedIdentity = isPublicWebhook ? null : await resolveVerifiedIdentity(request, env);
       if (
